@@ -1,0 +1,12 @@
+*.exe
+*.app/
+*.zip
+*.yaml
+*.yml
+*.chain-backup
+Script.js
+.env*
+.DS_Store
+/dist/
+/chainpanel
+node_modules/
