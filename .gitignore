@@ -8,3 +8,4 @@ Script.js
 .DS_Store
 /dist/
 node_modules/
+/installer/target/

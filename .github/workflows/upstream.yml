@@ -1,0 +1,21 @@
+name: Check Verge stable version
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 5 * * 1'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for compatibility review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api repos/clash-verge-rev/clash-verge-rev/releases/latest --jq .tag_name)
+          echo "Verge $tag (tested v2.6.0)" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$tag" != v2.6.0 ]]; then
+            echo "::error::Review upstream release before updating the pinned commit"
+            exit 1
+          fi
