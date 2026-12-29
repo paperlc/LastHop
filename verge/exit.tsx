@@ -1,4 +1,4 @@
-import { Add, DeleteOutline, EditOutlined } from '@mui/icons-material'
+import { Add, DeleteOutlined, EditOutlined } from '@mui/icons-material'
 import {
   Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton,
   List, ListItem, ListItemButton, ListItemText, MenuItem, Radio, Stack,
@@ -99,7 +99,7 @@ export default function ExitPage() {
         {rows.map((row, i) => <ListItem key={i} divider disablePadding secondaryAction={
           <Stack direction="row">
             <Tooltip title="编辑"><IconButton aria-label="编辑" disabled={busy} onClick={() => open(i)}><EditOutlined /></IconButton></Tooltip>
-            <Tooltip title="删除"><IconButton aria-label="删除" disabled={busy} onClick={() => ask(i)}><DeleteOutline /></IconButton></Tooltip>
+            <Tooltip title="删除"><IconButton aria-label="删除" disabled={busy} onClick={() => ask(i)}><DeleteOutlined /></IconButton></Tooltip>
           </Stack>}>
           <ListItemButton selected={active && i === 0} sx={{pr:12}} disabled={busy}
             onClick={() => void save([row, ...rows.filter((_, n) => n !== i)], true)}>

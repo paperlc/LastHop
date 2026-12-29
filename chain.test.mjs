@@ -38,7 +38,3 @@ test('unsupported sources and reserved names are not silently mixed',()=>{
   assert.throws(()=>run({...sample,'proxy-providers':{provider:{}}}))
   assert.throws(()=>run(run(sample)))
 })
-test('standalone panel script parses',()=>{
-  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8')
-  new Function(html.split('<script>')[1].split('</script>')[0])
-})

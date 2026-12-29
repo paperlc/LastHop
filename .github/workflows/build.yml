@@ -1,0 +1,61 @@
+name: Build Clash Verge with Exit
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            bundle: dmg
+            pattern: dmg/*.dmg
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bundle: nsis
+            pattern: nsis/*.exe
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: upstream
+    env:
+      HUSKY: '0'
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: plugin
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: clash-verge-rev/clash-verge-rev
+          ref: a5f58a7f5a95eb59cba5e6b7bbe3bb858185c8fd
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: upstream/package.json
+          run_install: false
+      - name: Install Rust
+        run: rustup toolchain install 1.100.1 --profile minimal --target ${{ matrix.target }}
+      - run: rustup override set 1.100.1
+      - run: node --test ../plugin/chain.test.mjs ../plugin/verge/view.test.mjs ../plugin/verge/install.test.mjs
+        env:
+          VERGE_SOURCE: ${{ github.workspace }}/upstream
+      - run: node ../plugin/verge/install.mjs .
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run i18n:types
+      - run: pnpm run prebuild ${{ matrix.target }}
+      - run: pnpm exec tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} --config ../plugin/verge/bundle.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clash-Verge-Exit-${{ matrix.target }}
+          path: upstream/**/target/${{ matrix.target }}/release/bundle/${{ matrix.pattern }}
+          if-no-files-found: error
