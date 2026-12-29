@@ -1,6 +1,8 @@
 name: Build Clash Verge with Exit
 on:
   workflow_dispatch:
+  push:
+    tags: ['v*.*.*']
 permissions:
   contents: read
 
@@ -12,12 +14,10 @@ jobs:
         include:
           - os: macos-latest
             target: aarch64-apple-darwin
-            bundle: dmg
-            pattern: dmg/*.dmg
+            flags: --bundles app
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            bundle: nsis
-            pattern: nsis/*.exe
+            flags: --no-bundle
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -50,12 +50,73 @@ jobs:
         env:
           VERGE_SOURCE: ${{ github.workspace }}/upstream
       - run: node ../plugin/verge/install.mjs .
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm run i18n:types
       - run: pnpm run prebuild ${{ matrix.target }}
-      - run: pnpm exec tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundle }} --config ../plugin/verge/bundle.json
+      - run: pnpm exec tauri build --target ${{ matrix.target }} ${{ matrix.flags }} --config ../plugin/verge/bundle.json
+      - name: Package reversible installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir ../Exit-Setup
+          cp LICENSE ../plugin/README.md ../Exit-Setup/
+          root=target/${{ matrix.target }}/release
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            app="$root/bundle/macos/Clash Verge.app"
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep --strict "$app"
+            ditto -c -k --keepParent "$app" ../Exit-Setup/payload.bin
+          else
+            cp "$root/clash-verge.exe" ../Exit-Setup/payload.bin
+          fi
+          cd ../plugin/installer
+          cargo +1.100.1 test --locked
+          export EXIT_PAYLOAD_SHA256=$(node -e "console.log(require('crypto').createHash('sha256').update(require('fs').readFileSync('../../Exit-Setup/payload.bin')).digest('hex'))")
+          cargo +1.100.1 build --locked --release
+          dest=Exit-${{ matrix.target }}.zip
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            cp target/release/exit-setup ../../Exit-Setup/
+            cd ../..
+            ditto --norsrc -c -k --keepParent Exit-Setup "$dest"
+          else
+            cp target/release/exit-setup.exe ../../Exit-Setup/
+            cd ../..
+            7z a "$dest" Exit-Setup
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: Clash-Verge-Exit-${{ matrix.target }}
-          path: upstream/**/target/${{ matrix.target }}/release/bundle/${{ matrix.pattern }}
+          path: Exit-${{ matrix.target }}.zip
           if-no-files-found: error
+
+  draft:
+    if: github.event_name == 'push'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/checkout@v6
+        with:
+          repository: clash-verge-rev/clash-verge-rev
+          ref: a5f58a7f5a95eb59cba5e6b7bbe3bb858185c8fd
+          path: upstream
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Draft release for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git archive --prefix=plugin/ HEAD | gzip > assets/plugin.tar.gz
+          git -C upstream archive --prefix=upstream/ HEAD | gzip > assets/upstream.tar.gz
+          (cd assets && sha256sum *.zip *.tar.gz > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" assets/* --draft --prerelease --verify-tag \
+            --title "Exit $GITHUB_REF_NAME" --notes "Unofficial Verge 2.6.0 test build. No developer signing or notarization. See README for installation, removal, source and limitations."

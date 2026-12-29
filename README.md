@@ -10,7 +10,20 @@
 
 ## 使用
 
-这是为 **Clash Verge Rev 2.6.0** 编写的非官方源码插件。它随客户端编译，原版客户端无法直接导入。只需运行集成版客户端，无需额外服务或浏览器。
+这是 **Clash Verge Rev 2.6.0** 的非官方插件。侧栏编译在客户端内，安装器保留原件，将预编译集成版安装到同一路径。日常只开原来的 Clash Verge 图标，侧栏常驻，开关沿用上次的选择。无需 Rust、Node、浏览器或额外服务。
+
+## 安装和卸载（测试版）
+
+仅针对标准路径、单用户环境。macOS Apple Silicon 需要官方签名的 `/Applications/Clash Verge.app`。Windows x64 实验支持 `%ProgramFiles%\Clash Verge\clash-verge.exe`，只替换主程序，需要同一用户的写权限和匹配的原版资源，尚未实机验证。便携版、自定义数据目录、多人共用安装和其他版本暂不支持。
+
+1. 先运行过一次官方版。备份重要配置，完全退出所有 Clash Verge 客户端，解压整个安装包。测试包没有开发者签名或公证，系统可能阻止运行。
+2. 打开 `exit-setup`（Windows 为 `exit-setup.exe`），核对路径后输入 `INSTALL`。请保留安装包。安装器检查版本和内置的载荷摘要，在应用旁的 `.clash-verge-exit` 保留原件与摘要。不要移动该目录。
+3. 照常打开 Clash Verge。未设置过出口时默认关闭。若之前装过独立测试版，请保持它退出，避免同时打开两个客户端。
+4. 卸载时完全退出客户端，再次打开同一个安装器，输入 `REMOVE`。这会永久移除当前用户标准全局脚本中的插件区块及出口列表，恢复原应用并移除备份目录。重新打开官方版确认分流。仅需临时停用时请使用侧栏开关。
+
+卸载保护用户脚本、订阅和其他设置，不会清理 Clash 自建的历史备份、日志、生成缓存或其他用户的配置。旧版编辑器已整理的末尾空白无法找回。应用、原件或插件区块遭到修改时会停止操作。若安装中途断电，保留备份目录，核对 sha256 文件第一行对应的 original，确认后再恢复到原路径。不要直接删除备份目录。
+
+## 配置出口
 
 1. 备份 Clash Verge 配置并完全退出已有客户端。集成版沿用原应用的数据目录，请勿同时运行两个版本。
 2. 打开集成版，在侧边栏选择「出口」→「添加出口」。可整行粘贴 `地址:端口:账号:密码`，也可逐项输入。核对 SOCKS5、HTTP 或 HTTPS 协议后保存。
@@ -19,7 +32,9 @@
 
 ## 获取客户端
 
-在 GitHub 上 Fork 本项目，进入 **Actions → Build Clash Verge with Exit → Run workflow**。构建成功后，在运行页面的 Artifacts 区下载对应平台的文件并解压。工作流使用固定的上游提交，生成 macOS Apple Silicon 和 Windows x64 测试包，不需要配置发布密钥。构建可能消耗 GitHub Actions 配额。测试包没有开发者证书签名与公证，系统可能阻止运行。
+优先从 [Releases](https://github.com/paperlc/change_your_exit_node/releases) 获取匹配版本并核对 SHA256SUMS。没有发布时可 Fork 后在 **Actions → Build Clash Verge with Exit → Run workflow** 构建，下载并解压 Artifacts。打包任务以 Verge 提交 `a5f58a7f5a95eb59cba5e6b7bbe3bb858185c8fd` 为基线。推送版本标签可生成待审查的预发布草稿。
+
+默认分支上的每周任务检查上游稳定版，版本不同时提醒维护者。客户端仍有官方更新入口，直接升级会覆盖插件并触发卸载保护。请先卸载插件，再升级原版，等待与新版匹配的安装包。插件没有静默更新功能。
 
 ## 给开发者
 
@@ -30,7 +45,7 @@ git clone --branch v2.6.0 --depth 1 https://github.com/clash-verge-rev/clash-ver
 plugin_dir="$PWD"
 node verge/install.mjs ../verge
 cd ../verge
-pnpm install --frozen-lockfile
+pnpm install --frozen-lockfile --ignore-scripts
 pnpm run i18n:types
 pnpm run prebuild
 pnpm exec tauri build --config "$plugin_dir/verge/bundle.json"
@@ -40,7 +55,11 @@ pnpm exec tauri build --config "$plugin_dir/verge/bundle.json"
 
 ```sh
 VERGE_SOURCE=../verge node --test chain.test.mjs verge/*.test.mjs
+cargo test --locked --manifest-path installer/Cargo.toml
+cargo clippy --locked --manifest-path installer/Cargo.toml --all-targets -- -D warnings
 ```
+
+完整预编译包步骤见 [.github/workflows/build.yml](.github/workflows/build.yml)。构建安装器时必须将 payload.bin 的 SHA256 十六进制值传给环境变量 EXIT_PAYLOAD_SHA256。macOS 本机另可设置 EXIT_TEST_PAYLOAD 为载荷绝对路径并在 cargo test 后追加 `-- --include-ignored`，使用官方版副本检查安装与恢复。协作流程见 [AGENTS.md](AGENTS.md)。
 
 ## 限制和隐私
 

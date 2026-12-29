@@ -17,15 +17,18 @@ const empty: Exit = { host: '', port: 1080, username: '', password: '', protocol
 
 function parse(source: string): State {
   const clean = source.replace(/\r\n/g, '\n')
-  const [base, block, extra] = clean.split(begin)
-  if (!base || !/\bfunction\s+main\s*\(/.test(base) || extra !== undefined) throw Error()
+  const [prefix, block, extra] = clean.split(begin)
+  const base = block === undefined ? source : source.slice(0, source.indexOf('// ChainPanel v1 begin'))
+  if (!prefix || !/\bfunction\s+main\s*\(/.test(base) || extra !== undefined) throw Error()
   if (!block) {
     if (clean.includes('ChainPanel v1')) throw Error()
     return { source, base, on: false, rows: [] }
   }
-  if (!block.trim().endsWith(end)) throw Error()
-  const { others = [], on, ...active } = JSON.parse(block.split(';\n')[0]!) as Exit & { others?: Exit[]; on: boolean }
-  return { source, base, rows: [active, ...others], on }
+  const boundary = block.indexOf(';\n')
+  if (boundary < 0 || block.slice(boundary + 2).trim() !== chain.replace(/\r\n/g, '\n').trim() + '\n\n' + end) throw Error()
+  const { others = [], on, separator, ...active } = JSON.parse(block.slice(0, boundary)) as Exit & { others?: Exit[]; on: boolean; separator?: number }
+  if (separator !== undefined && (separator !== 1 || !base.endsWith('\n'))) throw Error()
+  return { source, base: separator ? base.slice(0, -1) : base, rows: [active, ...others], on }
 }
 
 export default function ExitPage() {
@@ -50,11 +53,12 @@ export default function ExitPage() {
         fail('脚本已被修改，请重新进入出口页')
         return
       }
-      const data = JSON.stringify({ ...rows[0], on, others: rows.slice(1) })
-      const source = state.base.trimEnd() + '\n' +
-        (rows.length ? '\n' + begin + data + ';\n' + chain + '\n' + end + '\n' : '')
+      const data = JSON.stringify({ ...rows[0], on, others: rows.slice(1), separator: 1 })
+      const source = state.base +
+        (rows.length ? '\n' + begin + data + ';\n' + chain.trim() + '\n\n' + end + '\n' : '')
+      const next = parse(source)
       if (!await saveProfileFile('Script', source)) throw Error()
-      set(parse(source))
+      set(next)
       select(undefined)
       ask(undefined)
     } catch {
@@ -86,6 +90,7 @@ export default function ExitPage() {
   return <BasePage title="出口">
     <Stack spacing={2} sx={{ px: 3, py: 2 }}>
       {error && <Alert severity="error">{error}</Alert>}
+      <Typography variant="caption" color="text.secondary">Exit · Verge 2.6.0 · 更新官方版前请先卸载出口插件</Typography>
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
         <Typography variant="subtitle1">链式代理</Typography>
         <Switch checked={active} disabled={busy || !rows.length}
