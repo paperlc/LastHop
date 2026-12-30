@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   panel-macos:
-    runs-on: macos-latest
+    runs-on: macos-15
     defaults:
       run:
         working-directory: plugin
@@ -186,7 +186,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          - os: macos-15
             target: aarch64-apple-darwin
             asset_arch: macos-arm64
             flags: --bundles app
