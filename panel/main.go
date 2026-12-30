@@ -269,6 +269,12 @@ func removeState(file string) {
 	}
 }
 
+// finishAlive treats a missing process as dead. On macOS os.Process.Signal
+// reports a reaped/descriptor-less pid as os.ErrProcessDone rather than ESRCH.
+func finishAlive(err error) bool {
+	return err == nil || !(errors.Is(err, syscall.ESRCH) || errors.Is(err, os.ErrProcessDone))
+}
+
 func alive(pid int) bool {
 	if pid <= 0 || pid == os.Getpid() {
 		return false
@@ -281,8 +287,7 @@ func alive(pid int) bool {
 	if err != nil {
 		return false
 	}
-	err = p.Signal(syscall.Signal(0))
-	return err == nil || !errors.Is(err, syscall.ESRCH)
+	return finishAlive(p.Signal(syscall.Signal(0)))
 }
 
 type ui struct {

@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -145,6 +146,12 @@ func TestExistingFlow(t *testing.T) {
 	}
 	if alive(os.Getpid()) || alive(0) {
 		t.Fatal("the current process must not count as another panel")
+	}
+	if finishAlive(os.ErrProcessDone) || finishAlive(syscall.ESRCH) || !finishAlive(nil) {
+		t.Fatal("finished processes must count as dead")
+	}
+	if alive(1 << 30) {
+		t.Fatal("an impossible pid must count as dead")
 	}
 }
 

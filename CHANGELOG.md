@@ -4,6 +4,11 @@ All notable changes to **LastHop** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-12-30
+
+### Fixed
+- 修复遗留的 `panel.state` 进程号在 macOS 上被误判为仍在运行的问题：`os.Process.Signal(0)` 对已结束进程返回 `os.ErrProcessDone` 而非 `ESRCH`，会导致启动时无法弹出窗口、转而用浏览器打开失效链接并退出。现在会正确清理失效状态并正常打开窗口，补充了回归测试。
+
 ## [0.4.0] - 2026-12-30
 
 ### Added
