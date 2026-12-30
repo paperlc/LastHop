@@ -7,92 +7,6 @@ permissions:
   contents: read
 
 jobs:
-  verge-sidebar:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            asset_arch: macos-arm64
-            flags: --bundles app
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            asset_arch: windows-x64
-            flags: --no-bundle
-    runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        working-directory: upstream
-    env:
-      HUSKY: '0'
-      NODE_OPTIONS: --max-old-space-size=4096
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          path: plugin
-          persist-credentials: false
-      - uses: actions/checkout@v6
-        with:
-          repository: clash-verge-rev/clash-verge-rev
-          ref: a5f58a7f5a95eb59cba5e6b7bbe3bb858185c8fd
-          path: upstream
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: upstream/package.json
-          run_install: false
-      - name: Install Rust
-        run: rustup toolchain install 1.100.1 --profile minimal --target ${{ matrix.target }}
-      - run: rustup override set 1.100.1
-      - run: node --test ../plugin/core/chain.test.mjs ../plugin/verge/view.test.mjs ../plugin/verge/install.test.mjs
-        env:
-          VERGE_SOURCE: ${{ github.workspace }}/upstream
-      - run: node ../plugin/verge/install.mjs .
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm run i18n:types
-      - run: pnpm run prebuild ${{ matrix.target }}
-      - run: pnpm exec tauri build --target ${{ matrix.target }} ${{ matrix.flags }} --config ../plugin/verge/bundle.json
-      - name: Package reversible installer
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir ../LastHop-Setup
-          cp LICENSE ../LastHop-Setup/LICENSE-Clash-Verge-Rev
-          cp ../plugin/LICENSE ../LastHop-Setup/LICENSE
-          cp ../plugin/THIRD_PARTY_NOTICES.md ../plugin/README.md ../LastHop-Setup/
-          root=target/${{ matrix.target }}/release
-          if [[ "$RUNNER_OS" == macOS ]]; then
-            app="$root/bundle/macos/Clash Verge.app"
-            codesign --force --deep --sign - "$app"
-            codesign --verify --deep --strict "$app"
-            ditto -c -k --keepParent "$app" ../LastHop-Setup/payload.bin
-          else
-            cp "$root/clash-verge.exe" ../LastHop-Setup/payload.bin
-          fi
-          cd ../plugin/installer
-          cargo +1.100.1 test --locked
-          export EXIT_PAYLOAD_SHA256=$(node -e "console.log(require('crypto').createHash('sha256').update(require('fs').readFileSync('../../LastHop-Setup/payload.bin')).digest('hex'))")
-          cargo +1.100.1 build --locked --release
-          dest=LastHop-Verge-${{ matrix.asset_arch }}.zip
-          if [[ "$RUNNER_OS" == macOS ]]; then
-            cp target/release/lasthop-setup ../../LastHop-Setup/
-            cd ../..
-            ditto --norsrc -c -k --keepParent LastHop-Setup "$dest"
-          else
-            cp target/release/lasthop-setup.exe ../../LastHop-Setup/
-            cd ../..
-            7z a "$dest" LastHop-Setup
-          fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: LastHop-Verge-${{ matrix.asset_arch }}
-          path: LastHop-Verge-${{ matrix.asset_arch }}.zip
-          if-no-files-found: error
-
   panel-macos:
     runs-on: macos-latest
     defaults:
@@ -184,9 +98,9 @@ jobs:
           path: plugin/dist/LastHop-Panel-*.zip
           if-no-files-found: error
 
-  release:
+  release-panel:
     if: github.event_name == 'push'
-    needs: [verge-sidebar, panel-macos, panel]
+    needs: [panel-macos, panel]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -196,25 +110,18 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: git merge-base --is-ancestor HEAD origin/main
-      - uses: actions/checkout@v6
-        with:
-          repository: clash-verge-rev/clash-verge-rev
-          ref: a5f58a7f5a95eb59cba5e6b7bbe3bb858185c8fd
-          path: upstream
-          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           path: assets
           merge-multiple: true
-      - name: Publish GitHub Release
+      - name: Publish LastHop Release with Panel binaries
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag="$GITHUB_REF_NAME"
           base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}"
-          git archive --prefix="lasthop-${tag}/" HEAD | gzip > "assets/lasthop-${tag}-source.tar.gz"
-          git -C upstream archive --prefix="clash-verge-rev-v2.6.0/" HEAD | gzip > "assets/clash-verge-rev-v2.6.0-source.tar.gz"
+          git archive --prefix="lasthop-${tag}/" HEAD | gzip -n > "assets/lasthop-${tag}-source.tar.gz"
           (cd assets && sha256sum *.zip *.tar.gz > SHA256SUMS)
           cat > release-notes.md <<EOF
           ## LastHop ${tag}
@@ -239,7 +146,7 @@ jobs:
 
           ### 进阶下载：重编译版 LastHop for Clash Verge（侧栏内置「出口」页）
 
-          基于 Clash Verge Rev \`v2.6.0\`（\`a5f58a7f\`），附带可逆安装/卸载器 \`lasthop-setup\`（安装前自动备份原应用并校验 SHA-256）：
+          基于 Clash Verge Rev \`v2.6.0\`（\`a5f58a7f\`），附带可逆安装/卸载器 \`lasthop-setup\`（构建完成后自动附加至本 Release Assets）：
 
           | 平台 / 架构 | 安装包 | 说明 |
           | --- | --- | --- |
@@ -259,7 +166,6 @@ jobs:
              - **LastHop Panel**：在面板「规则与维护 → 移除配置」一键恢复原 \`Script.js\`；
              - **LastHop for Clash Verge**：退出客户端后运行 \`lasthop-setup\` 输入 \`REMOVE\` 恢复原版应用与脚本（升级官方 Clash Verge 前请先卸载）。
 
-          对应源码：[lasthop-${tag}-source.tar.gz](${base}/lasthop-${tag}-source.tar.gz) · [clash-verge-rev-v2.6.0-source.tar.gz](${base}/clash-verge-rev-v2.6.0-source.tar.gz)
           完整变更记录与使用文档：[CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/CHANGELOG.md) · [README.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/README.md)
           EOF
           flags=(--verify-tag --title "LastHop ${tag}" --notes-file release-notes.md)
@@ -269,3 +175,128 @@ jobs:
             flags+=(--latest)
           fi
           gh release create "$tag" assets/* "${flags[@]}"
+
+  # Run after panel-macos finishes (~45s) so macOS runner concurrency never
+  # causes panel-macos and verge-sidebar to block each other in the queue.
+  verge-sidebar:
+    needs: [panel-macos]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            asset_arch: macos-arm64
+            flags: --bundles app
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset_arch: windows-x64
+            flags: --no-bundle
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: upstream
+    env:
+      HUSKY: '0'
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: plugin
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: clash-verge-rev/clash-verge-rev
+          ref: a5f58a7f5a95eb59cba5e6b7bbe3bb858185c8fd
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: upstream/package.json
+          run_install: false
+      - name: Install Rust
+        run: rustup toolchain install 1.100.1 --profile minimal --target ${{ matrix.target }}
+      - run: rustup override set 1.100.1
+      - run: node --test ../plugin/core/chain.test.mjs ../plugin/verge/view.test.mjs ../plugin/verge/install.test.mjs
+        env:
+          VERGE_SOURCE: ${{ github.workspace }}/upstream
+      - run: node ../plugin/verge/install.mjs .
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run i18n:types
+      - run: pnpm run prebuild ${{ matrix.target }}
+      - run: pnpm exec tauri build --target ${{ matrix.target }} ${{ matrix.flags }} --config ../plugin/verge/bundle.json
+      - name: Package reversible installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir ../LastHop-Setup
+          cp LICENSE ../LastHop-Setup/LICENSE-Clash-Verge-Rev
+          cp ../plugin/LICENSE ../LastHop-Setup/LICENSE
+          cp ../plugin/THIRD_PARTY_NOTICES.md ../plugin/README.md ../LastHop-Setup/
+          root=target/${{ matrix.target }}/release
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            app="$root/bundle/macos/Clash Verge.app"
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep --strict "$app"
+            ditto -c -k --keepParent "$app" ../LastHop-Setup/payload.bin
+          else
+            cp "$root/clash-verge.exe" ../LastHop-Setup/payload.bin
+          fi
+          cd ../plugin/installer
+          cargo +1.100.1 test --locked
+          export EXIT_PAYLOAD_SHA256=$(node -e "console.log(require('crypto').createHash('sha256').update(require('fs').readFileSync('../../LastHop-Setup/payload.bin')).digest('hex'))")
+          cargo +1.100.1 build --locked --release
+          dest=LastHop-Verge-${{ matrix.asset_arch }}.zip
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            cp target/release/lasthop-setup ../../LastHop-Setup/
+            cd ../..
+            ditto --norsrc -c -k --keepParent LastHop-Setup "$dest"
+          else
+            cp target/release/lasthop-setup.exe ../../LastHop-Setup/
+            cd ../..
+            7z a "$dest" LastHop-Setup
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LastHop-Verge-${{ matrix.asset_arch }}
+          path: LastHop-Verge-${{ matrix.asset_arch }}.zip
+          if-no-files-found: error
+
+  release-verge:
+    if: github.event_name == 'push'
+    needs: [release-panel, verge-sidebar]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: clash-verge-rev/clash-verge-rev
+          ref: a5f58a7f5a95eb59cba5e6b7bbe3bb858185c8fd
+          path: upstream
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Attach Clash Verge sidebar binaries and refresh SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          git archive --prefix="lasthop-${tag}/" HEAD | gzip -n > "assets/lasthop-${tag}-source.tar.gz"
+          git -C upstream archive --prefix="clash-verge-rev-v2.6.0/" HEAD | gzip -n > "assets/clash-verge-rev-v2.6.0-source.tar.gz"
+          (cd assets && sha256sum *.zip *.tar.gz > SHA256SUMS)
+          gh release upload "$tag" \
+            assets/LastHop-Verge-*.zip \
+            "assets/clash-verge-rev-v2.6.0-source.tar.gz" \
+            assets/SHA256SUMS \
+            --clobber

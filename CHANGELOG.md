@@ -4,6 +4,12 @@ All notable changes to **LastHop** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-30
+
+### Fixed
+- Sequenced `verge-sidebar` after `panel-macos` in `.github/workflows/build.yml` so macOS runner concurrency never cancels queued builds at 15 minutes.
+- Split Release publication into two stages: all 5 `LastHop-Panel` binaries (macOS arm64/amd64, Windows amd64/arm64, Linux amd64) are published within ~2 minutes, and `LastHop-Verge` sidebar packages are attached automatically upon Tauri build completion.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added
