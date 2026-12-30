@@ -11,7 +11,7 @@
 [![CI](https://github.com/paperlc/LastHop/actions/workflows/ci.yml/badge.svg)](https://github.com/paperlc/LastHop/actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-555.svg)](https://github.com/paperlc/LastHop/releases/latest)
 
-[下载安装](#快速开始) · [界面预览](#界面预览) · [为什么用 LastHop](#为什么需要-lasthop) · [技术路线](#技术路线) · [常见问题](#常见问题) · [参与贡献](CONTRIBUTING.md)
+[下载安装](#快速开始) · [为什么用 LastHop](#为什么需要-lasthop) · [技术路线](#技术路线) · [常见问题](#常见问题) · [参与贡献](CONTRIBUTING.md)
 
 <br />
 
@@ -48,16 +48,6 @@
   - **LastHop Panel（推荐）**：独立轻量桌面/本地面板，**不修改官方 Clash Verge 客户端**，支持 macOS、Windows 与 Linux。
   - **LastHop for Clash Verge（进阶）**：直接在客户端侧栏内置「出口」页面，附带可逆安装与卸载工具。
 - **纯本地、可回退**：所有界面与逻辑完全离线，不请求任何外部资源；修改配置前自动备份原脚本，随时可一键移除并还原。
-
----
-
-## 界面预览
-
-LastHop Panel 采用横纵分栏的桌面工作台设计，内置浅色 / 深色外观切换、可折叠侧边栏与认证凭据面板：
-
-| 深色模式 · 收起侧栏与整行导入 | 规则说明与一键配置维护 |
-| :---: | :---: |
-| ![LastHop Panel 深色模式](docs/images/panel-dark.png) | ![LastHop Panel 规则与维护](docs/images/panel-manage.png) |
 
 ---
 
