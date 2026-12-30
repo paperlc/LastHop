@@ -5,13 +5,13 @@
 ## 从需求到合并
 
 1. 搜索现有 Issue 和 PR。功能、缺陷、上游升级先建或认领 Issue，写明复现、验收、风险与回退。小型文档修正可直接开 PR。没有 GitHub 写权限时保留本地任务说明和分支，说明哪些远程动作还没完成。对外发帖和发布要有授权。
-2. 维护者用仓库内分支。外部贡献者先 Fork，克隆自己的分叉，令 origin 指向分叉，upstream 指向 paperlc/change_your_exit_node。Clash Verge Rev 的源码放在独立目录，避免把它的历史合入插件。
+2. 维护者用仓库内分支。外部贡献者先 Fork，克隆自己的分叉，令 origin 指向分叉，upstream 指向 paperlc/LastHop。Clash Verge Rev 的源码放在独立目录，避免把它的历史合入插件。
 3. 先检查工作区和远程。保留他人改动，工作区不干净时优先用独立 worktree。在下例中，维护者把 upstream 换成 origin。第一次使用分叉时才添加远程。
 
    ```sh
    git status -sb
    git remote -v
-   git remote add upstream https://github.com/paperlc/change_your_exit_node.git
+   git remote add upstream https://github.com/paperlc/LastHop.git
    git fetch --prune upstream
    git switch main
    git merge --ff-only upstream/main

@@ -1,208 +1,175 @@
+<div align="center">
+
 # LastHop
 
-**Static Exit Node Chaining for [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev)**
+**为 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev) 固定最后一跳静态出口 IP**
+
+换前置节点、开自动测速、更新订阅时，最终出口 IP 始终保持不变，原有分流规则完整保留。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-0d9488.svg)](LICENSE)
-[![Clash Verge Rev](https://img.shields.io/badge/Clash%20Verge%20Rev-v2.6.0-blue.svg)](https://github.com/clash-verge-rev/clash-verge-rev)
-[![CI](https://github.com/paperlc/change_your_exit_node/actions/workflows/ci.yml/badge.svg)](https://github.com/paperlc/change_your_exit_node/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/paperlc/change_your_exit_node?include_prereleases&label=Release)](https://github.com/paperlc/change_your_exit_node/releases)
+[![Release](https://img.shields.io/github/v/release/paperlc/LastHop?label=Release&color=0d9488)](https://github.com/paperlc/LastHop/releases/latest)
+[![CI](https://github.com/paperlc/LastHop/actions/workflows/ci.yml/badge.svg)](https://github.com/paperlc/LastHop/actions/workflows/ci.yml)
+[![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-555.svg)](https://github.com/paperlc/LastHop/releases/latest)
 
-在 Clash Verge Rev 中自由切换前置线路，同时将**最后一跳**固定到指定的静态出口 IP（SOCKS5 / HTTP / HTTPS）。换节点、用自动测速组或更新订阅时，无需重新填写出口，原有分流规则完整保留。
+[下载安装](#快速开始) · [界面预览](#界面预览) · [为什么用 LastHop](#为什么需要-lasthop) · [技术路线](#技术路线) · [常见问题](#常见问题) · [参与贡献](CONTRIBUTING.md)
 
-| 流量类型 | 关闭链式出口 | 开启链式出口 |
+<br />
+
+<img src="docs/images/panel-light.png" alt="LastHop Panel 主界面预览" width="880" />
+
+</div>
+
+---
+
+## 为什么需要 LastHop？
+
+日常使用 Clash Verge Rev 时，你经常需要一边借助高速前置节点保证连通与速度，一边为 AI 服务、账号安全或跨境业务保持一个**固定、纯净的静态住宅/机房出口 IP**。
+
+传统做法是在配置文件里手动维护 `dialer-proxy`：每次换节点、切换自动测速组，或者更新机场订阅，链式配置都会被覆盖或失效，还容易误伤原本的直连（`DIRECT`）与广告拦截（`REJECT`）规则。
+
+**LastHop 将「前置加速线路」与「最终落地出口」彻底解耦**：
+
+| 流量类型 | 关闭 LastHop | 开启 LastHop |
 | --- | --- | --- |
-| 直连 (`DIRECT`) / 拒绝 (`REJECT`) | 沿用原规则 | 沿用原规则 |
-| 手动选择节点 A | `A → 目标` | `A → 静态出口 → 目标` |
+| 直连 (`DIRECT`) / 拒绝 (`REJECT`) | 按原规则直连或拦截 | **完全不变** |
+| 手动选择任意节点 A | `A → 目标` | `A → 静态出口 → 目标` |
 | 自动测速组选中节点 B | `B → 目标` | `B → 静态出口 → 目标` |
 
----
-
-## 目录
-
-- [版本对比](#版本对比)
-- [快速开始：轻量版 LastHop Panel（推荐）](#快速开始轻量版-lasthop-panel推荐)
-- [快速开始：重编译版 LastHop for Clash Verge（测试版）](#快速开始重编译版-lasthop-for-clash-verge测试版)
-- [仓库目录结构](#仓库目录结构)
-- [开发者指南](#开发者指南)
-- [限制与安全隐私](#限制与安全隐私)
-- [变更日志与参与贡献](#变更日志与参与贡献)
-- [许可证与致谢](#许可证与致谢)
+你只需要在 LastHop 中配置好静态出口（支持 `SOCKS5` / `HTTP` / `HTTPS`），之后在 Clash Verge 中照常切换节点、使用自动测速或更新订阅，无需再反复改动配置。
 
 ---
 
-## 版本对比
+## 核心特性
 
-LastHop 同时提供两种形态，**共用 `core/chain.js` 以及 `profiles/Script.js` 中的同一段配置区块**（内部保留 `ChainPanel v1` 兼容标记），功能完全一致，可互换使用（同一时间请只用一种界面保存配置）：
-
-| 版本 | 配置入口 | 是否改动官方客户端 | 支持平台 | Releases 产物 |
-| --- | --- | --- | --- | --- |
-| **轻量版 · LastHop Panel**（推荐） | 独立本机网页面板（单二进制，完全离线） | **否**，配合官方 Clash Verge Rev 使用 | macOS / Windows / Linux | `LastHop-Panel-<os>-<arch>.zip`（macOS 内含 `LastHop.app`） |
-| **重编译版 · LastHop for Clash Verge** | 客户端侧栏内置「出口」页面 | **是**，通过可逆安装器替换并保留原件 | macOS arm64 / Windows x64（实验） | `LastHop-Verge-<os>-<arch>.zip` |
-
-> 优先从 [GitHub Releases](https://github.com/paperlc/change_your_exit_node/releases) 下载并核对 `SHA256SUMS`。也可以 Fork 后在 **Actions → Build LastHop Release → Run workflow** 手动触发构建。
+- **分流无损**：仅作用于代理节点，原有直连规则、拒绝规则与策略组结构原样保留。
+- **一次配置，长期沿用**：切换前置节点、自动测速组或更新订阅时，静态出口自动跟随生效。
+- **多出口高效管理**：支持保存多个静态出口一键切换、整行粘贴 `地址:端口:账号:密码` 自动拆分、保留已存密码、实时检测当前实际出口 IP。
+- **双形态可选**：
+  - **LastHop Panel（推荐）**：独立轻量桌面/本地面板，**不修改官方 Clash Verge 客户端**，支持 macOS、Windows 与 Linux。
+  - **LastHop for Clash Verge（进阶）**：直接在客户端侧栏内置「出口」页面，附带可逆安装与卸载工具。
+- **纯本地、可回退**：所有界面与逻辑完全离线，不请求任何外部资源；修改配置前自动备份原脚本，随时可一键移除并还原。
 
 ---
 
-## 快速开始：轻量版 LastHop Panel（推荐）
+## 界面预览
 
-不改动官方客户端，无需 Verge 源码或 Rust 环境。单个可执行文件内嵌 Vue 3 + Element Plus 离线界面，不访问任何远程静态资源。
+LastHop Panel 采用横纵分栏的桌面工作台设计，内置浅色 / 深色外观切换、可折叠侧边栏与认证凭据面板：
 
-1. 先正常运行过一次官方 Clash Verge Rev 并加载订阅，确认存在 `profiles/Script.js`。
-2. 从 [Releases](https://github.com/paperlc/change_your_exit_node/releases/latest) 下载对应平台的 `LastHop-Panel-<os>-<arch>.zip` 并解压：
-   - **macOS**：直接双击压缩包内的 **`LastHop.app`**（首次打开如遇未公证提示，在终端运行 `xattr -cr LastHop.app` 后重试）；
-   - **Windows**：直接双击 **`lasthop-panel.exe`**（无控制台黑框；如遇 SmartScreen 提示点「更多信息 → 仍要运行」）；
-   - **Linux**：运行 `./lasthop-panel`。
-3. 浏览器会自动打开仅监听 `127.0.0.1`、带随机令牌的本地配置页（空闲 30 分钟后自动退出；终端也会打印访问链接）。
-4. 在「静态出口」中点击「添加」，手动填写或使用「整行导入」（支持 `地址:端口:账号:密码`），核对 `SOCKS5 / HTTP / HTTPS` 协议后点击「保存配置」。
-   - macOS 可勾选「保存后重启 Clash」自动生效；
-   - Windows / Linux 请在客户端重新加载订阅或重启 Clash Verge。
-5. 回到 Clash Verge「代理」页选择任意节点或自动测速组（规则模式可保留原分流），在左侧栏点击「检测」经本机 `mixed-port` 验证实际出口 IP。
-6. 关闭「链式代理」开关会保留已存出口列表；在「规则与维护 → 移除配置」可彻底清除插件脚本区块并恢复原脚本。保存前会自动生成同目录备份 `Script.js.chain-backup`。
+| 深色模式 · 收起侧栏与整行导入 | 规则说明与一键配置维护 |
+| :---: | :---: |
+| ![LastHop Panel 深色模式](docs/images/panel-dark.png) | ![LastHop Panel 规则与维护](docs/images/panel-manage.png) |
 
-### macOS 图形启动器（`LastHop.app`）
+---
 
-Release 压缩包 `LastHop-Panel-macos-*.zip` 已直接附带预组装且 ad-hoc 签名的 **`LastHop.app`**。如需从源码自行组装，在仓库根目录执行：
+## 快速开始
+
+> 使用前请先安装并运行过一次官方 **Clash Verge Rev**，且至少加载过一次订阅。
+
+### 方式一：轻量版 LastHop Panel（推荐）
+
+不改动官方客户端，开箱即用。前往 **[Releases 页面](https://github.com/paperlc/LastHop/releases/latest)** 下载对应平台压缩包并解压：
+
+| 平台 | 下载文件 | 启动方式 |
+| --- | --- | --- |
+| **macOS (Apple Silicon / Intel)** | `LastHop-Panel-macos-arm64.zip` / `amd64.zip` | 直接双击压缩包内的 **`LastHop.app`** |
+| **Windows (64 位 / ARM64)** | `LastHop-Panel-windows-amd64.zip` / `arm64.zip` | 直接双击 **`lasthop-panel.exe`** |
+| **Linux (64 位)** | `LastHop-Panel-linux-amd64.zip` | 终端运行 `./lasthop-panel` |
+
+**四步上手：**
+
+1. 启动 LastHop 后会自动在浏览器打开本地配置面板；
+2. 点击「添加」，逐项填写或使用「整行导入」（`地址:端口:账号:密码`），确认协议（SOCKS5 / HTTP / HTTPS）；
+3. 点击「保存配置」（macOS 可勾选「保存后重启 Clash」自动生效；Windows / Linux 重新加载订阅或重启客户端即可）；
+4. 回到 Clash Verge「代理」页照常选节点或自动测速，点击左侧栏「检测」确认实际出口 IP。
+
+### 方式二：重编译版 LastHop for Clash Verge（侧栏内置）
+
+适合希望直接在 Clash Verge 侧栏操作出口的用户（当前基线为 Clash Verge Rev `v2.6.0`，提供 macOS Apple Silicon 与 Windows x64 实验包）：
+
+1. 完全退出所有 Clash Verge 进程，解压对应平台的 `LastHop-Verge-*.zip`；
+2. 运行 `lasthop-setup`（Windows 为 `lasthop-setup.exe`），核对路径后输入 `INSTALL`（安装器会自动备份原官方应用）；
+3. 照常打开 Clash Verge，在侧栏「出口」页面管理静态出口；
+4. 需要还原或**升级官方 Clash Verge 前**，完全退出客户端，再次运行 `lasthop-setup` 输入 `REMOVE` 即可恢复原版。
+
+---
+
+## 技术路线
+
+LastHop 由三个解耦模块组成，轻量版与侧栏版共用同一套核心链路脚本与配置格式，可无缝切换：
+
+```mermaid
+flowchart LR
+    U["用户应用流量"] --> R{"Clash Verge 规则分流"}
+    R -- "DIRECT / REJECT" --> D["按原规则直连或拦截"]
+    R -- "代理策略组 / 自动测速" --> H["前置加速节点"]
+    H -- "dialer-proxy 链式转发" --> E["LastHop 静态出口"]
+    E --> T["目标网站（看到固定出口 IP）"]
+```
+
+- **共享核心（`core/`）**：利用 Clash Verge 的全局扩展脚本机制，在运行期将原有显式节点重命名为内部前置跳点，并以原节点名建立指向该前置的静态出口代理，从而做到**不改分流规则、不改策略组、不破坏原有脚本**。
+- **轻量面板（`panel/`）**：Go 编写的单文件本机服务，内嵌 Vue 3 + TypeScript + Element Plus 构建的离线前端；仅监听 `127.0.0.1` 并校验启动随机令牌与严格 CSP，无常驻后台，空闲自动退出。
+- **侧栏集成与安装器（`verge/`、`installer/`）**：面向固定上游版本的轻量 UI 补丁，配合 Rust 编写的可逆安装器，在替换与卸载前后全程校验文件摘要与脚本完整性，避免误改用户数据。
+
+---
+
+## 常见问题
+
+<details>
+<summary><strong>macOS 首次打开提示「无法验证开发者」或「已损坏」？</strong></summary>
+
+开源发布包暂未购买商业 Apple 开发者公证。解压后在终端对 `LastHop.app` 执行一次：
 
 ```sh
-sh panel/launcher/macos.sh
+xattr -cr LastHop.app
 ```
 
-会在 `dist/` 下生成 `LastHop.app`：
+随后再次双击打开即可（或在「系统设置 → 隐私与安全性」中点击「仍要打开」）。Windows 首次运行如遇 SmartScreen 提示，点击「更多信息 → 仍要运行」。
 
-- 未运行时双击弹出「启动 LastHop 面板？」系统对话框，确认后自动打开配置页；
-- 已运行时双击弹出操作菜单，支持「打开配置页」或「停止面板」，不会重复启动第二个实例。
+</details>
 
-运行状态文件位于 `~/Library/Application Support/lasthop/panel.state`（权限 `0600`，仅含 PID 与本机链接，退出或收到终止信号时自动删除）。
+<details>
+<summary><strong>切换节点、自动测速或更新订阅后需要重新配置吗？</strong></summary>
+
+不需要。出口配置保存在 Clash Verge 的全局扩展脚本中，换节点、自动测速组切换或更新订阅时会自动沿用当前启用的静态出口。
+
+</details>
+
+<details>
+<summary><strong>为什么开启后节点延迟显示变高了？</strong></summary>
+
+开启链式出口后，测速走的是「前置节点 → 静态出口 → 目标」的完整链路延迟，客户端显示的延迟会反映真实端到端耗时。
+
+</details>
+
+<details>
+<summary><strong>如何临时关闭或彻底卸载还原？</strong></summary>
+
+- **临时停用**：关闭左侧栏「链式代理」开关并保存，原有出口列表会保留，流量立即恢复走原订阅。
+- **彻底移除**：在「规则与维护」中点击「移除配置并恢复原脚本」，即可清除 LastHop 区块并恢复你原本的全局脚本。
+
+</details>
+
+<details>
+<summary><strong>有哪些使用范围与隐私限制？</strong></summary>
+
+- 当前验证范围为显式节点列表与 TCP 流量；动态 `proxy-providers`、`include-all` 与 UDP 暂不在支持范围内。
+- 出口代理凭据保存在本机 Clash Verge 配置脚本及自动备份中，请勿公开分享这些文件；普通 HTTP / SOCKS5 协议本身不提供到出口的 TLS 加密。
+- 更多安全设计边界与漏洞报告方式见 [SECURITY.md](SECURITY.md)。
+
+</details>
 
 ---
 
-## 快速开始：重编译版 LastHop for Clash Verge（测试版）
+## 开发与参与贡献
 
-在 Clash Verge Rev 侧栏「代理」和「订阅」之间增加原生「出口」页面。安装器 `lasthop-setup` 在替换前自动备份原应用并记录 SHA-256 摘要，卸载时按摘要完整还原。
+欢迎通过 [Issues](https://github.com/paperlc/LastHop/issues) 反馈问题、提出建议或提交 Pull Request。
 
-> 当前仅支持单用户标准路径：macOS Apple Silicon 官方签名的 `/Applications/Clash Verge.app`，以及 Windows x64 实验支持的 `%ProgramFiles%\Clash Verge\clash-verge.exe`（尚未实机验证）。便携版、自定义数据目录和多人共用安装暂不支持。
-
-1. **前置准备**：先运行过官方版并备份重要配置；完全退出所有 Clash Verge 进程后解压 `LastHop-Verge-<target>.zip`（测试包无开发者签名/公证，系统可能拦截运行）。
-2. **安装**：运行 `lasthop-setup`（Windows 为 `lasthop-setup.exe`），核对路径后输入 `INSTALL`。请保留安装包，**不要移动应用旁的 `.clash-verge-exit` 备份目录**。
-3. **配置**：照常启动 Clash Verge，在侧栏「出口」添加并启用静态出口，随后回到「代理」选择前置线路。
-4. **卸载与升级**：完全退出客户端，再次运行安装器并输入 `REMOVE`，即可永久清除插件脚本区块、恢复官方原版并清理备份目录。**升级官方 Clash Verge 前请务必先卸载插件**，避免触发完整性保护。
-
----
-
-## 仓库目录结构
-
-```text
-.
-├── core/                       # 两版共享的核心链式代理注入脚本
-│   ├── chain.js                # 改写 proxies（前置节点 + dialer-proxy），保留分流与策略组
-│   ├── chain.test.mjs          # Node.js 单元测试
-│   └── embed.go                # 供 Go 模块编译期嵌入 chain.js
-├── panel/                      # 轻量版：LastHop Panel
-│   ├── main.go                 # 本地 HTTP 服务、令牌校验、CSP、单实例与重启逻辑
-│   ├── config.go               # Script.js 区块解析、校验、备份与原子写入
-│   ├── main_test.go            # HTTP 接口、安全头与启动器测试
-│   ├── config_test.go          # 出口列表与开关状态测试
-│   ├── ui/                     # Vue 3 + TypeScript + Vite + Element Plus 离线前端
-│   └── launcher/               # macOS LastHop.app 组装脚本与 Info.plist
-├── verge/                      # 重编译版：LastHop for Clash Verge 侧栏集成
-│   ├── exit.tsx                # 侧栏「出口」页面组件
-│   ├── exit-view.ts            # 节点列表视图适配（还原原协议显示、保留端到端延迟）
-│   ├── install.mjs             # 上游源码幂等补丁 / 移除脚本
-│   ├── bundle.json             # Tauri 打包配置覆盖
-│   └── *.test.mjs              # 补丁与视图单元测试
-├── installer/                  # 重编译版：Rust 可逆安装 / 卸载器 (lasthop-setup)
-│   ├── Cargo.toml
-│   └── src/
-├── licenses/                   # 第三方完整许可文本（如 Element Plus）
-├── .github/                    # CI、Release 构建、上游版本监测、Issue 表单与 PR 模板
-├── go.mod                      # Go 根模块定义 (module lasthop)
-├── LICENSE                     # MIT 开源许可证
-├── THIRD_PARTY_NOTICES.md      # 第三方开源组件声明
-├── CHANGELOG.md                # 版本变更记录
-├── CONTRIBUTING.md             # 贡献指南
-├── SECURITY.md                 # 安全模型与漏洞报告策略
-└── AGENTS.md                   # 维护者与 AI 协作约定
-```
-
----
-
-## 开发者指南
-
-### 构建与测试轻量版（LastHop Panel）
-
-环境要求：Go 1.24+、Node.js 24+。
-
-```sh
-# 安装并构建离线前端（产物输出至 panel/ui/dist，不提交）
-npm --prefix panel/ui ci
-npm --prefix panel/ui run build
-
-# 运行 Go 与核心脚本测试
-go vet ./...
-go test ./...
-node --test core/chain.test.mjs verge/view.test.mjs
-
-# 编译当前平台二进制
-go build -trimpath -o lasthop-panel ./panel
-
-# 仅 macOS：组装 dist/LastHop.app 图形启动器
-sh panel/launcher/macos.sh
-```
-
-Windows 隐藏控制台窗口构建命令：
-
-```sh
-go build -trimpath -ldflags="-s -w -H=windowsgui" -o lasthop-panel.exe ./panel
-```
-
-### 构建与测试重编译版（LastHop for Clash Verge + Rust 安装器）
-
-基线固定为 Clash Verge Rev `v2.6.0`（提交 `a5f58a7f5a95eb59cba5e6b7bbe3bb858185c8fd`）。需安装 Git、Node.js 24、pnpm 12.29.0、Rust 1.100.1 及 Tauri 平台构建依赖：
-
-```sh
-# 在独立目录克隆上游源码（切勿放进本仓库）
-git clone --branch v2.6.0 --depth 1 https://github.com/clash-verge-rev/clash-verge-rev.git ../verge
-
-plugin_dir="$PWD"
-node verge/install.mjs ../verge
-cd ../verge
-pnpm install --frozen-lockfile --ignore-scripts
-pnpm run i18n:types
-pnpm run prebuild
-pnpm exec tauri build --config "$plugin_dir/verge/bundle.json"
-```
-
-卸载上游源码补丁可运行 `node verge/install.mjs ../verge --remove`。完整本地测试命令：
-
-```sh
-VERGE_SOURCE=../verge node --test core/chain.test.mjs verge/*.test.mjs
-cargo test --locked --manifest-path installer/Cargo.toml
-cargo clippy --locked --manifest-path installer/Cargo.toml --all-targets -- -D warnings
-```
-
-构建 `lasthop-setup` 发布包时需将 `payload.bin` 的 SHA-256 十六进制值传入环境变量 `EXIT_PAYLOAD_SHA256`。完整双平台流水线见 [.github/workflows/build.yml](.github/workflows/build.yml)。
-
----
-
-## 限制与安全隐私
-
-- **协议与节点范围**：当前仅验证显式节点列表与 TCP。动态 `proxy-providers`、`include-all`、UDP 以及已存在的复杂代理链不在支持范围内。
-- **本机隔离与离线 CSP**：LastHop Panel 仅监听 `127.0.0.1`，要求每次启动生成的随机令牌并校验 `Host` / `Origin`，响应头启用严格 CSP（`script-src 'self'; style-src 'self'`），前端资源全部内嵌，无任何外链请求。
-- **明文凭据提醒**：静态出口账号密码以明文存储在本地 `Script.js`、生成配置与 `Script.js.chain-backup` 中，请勿公开分享；普通 HTTP / SOCKS5 协议本身不提供到出口节点的 TLS 加密。
-- **无强制防泄漏保证**：手动选择内部前置节点、绕过 Clash 的进程或既有连接可能不经过静态出口。
-
-详细安全模型与漏洞反馈方式请参阅 [SECURITY.md](SECURITY.md)。
-
----
-
-## 变更日志与参与贡献
-
-- 版本演进见 [CHANGELOG.md](CHANGELOG.md)。
-- 欢迎提交 Issue 或 Pull Request！请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 了解分支规范、测试清单与提交红线。
+- **本地构建轻量版**：需 Go 1.24+ 与 Node.js 24+，运行 `npm --prefix panel/ui ci && npm --prefix panel/ui run build`、`go test ./...` 及 `go build -trimpath -o lasthop-panel ./panel`。
+- **完整构建流程、重编译版环境与协作规范**：请参阅 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 
 ---
 
 ## 许可证与致谢
 
-- 本插件仓库源码采用 [MIT License](LICENSE) 开源。
-- 第三方依赖许可及重编译版所涉上游 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev)（GNU GPL v3.0）的再分发合规说明详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+- 本项目源码基于 [MIT License](LICENSE) 开源。
+- 第三方开源组件许可及重编译版所涉上游 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev)（GPL-3.0）合规声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
