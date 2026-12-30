@@ -9,6 +9,7 @@ Script.js
 /dist/
 node_modules/
 /chainpanel
+/lasthop-panel
 /installer/target/
 /TODO.local.md
 /.workbuddy/

@@ -1,3 +1,3 @@
-module chainpanel
+module lasthop
 
 go 1.24

@@ -1,5 +1,5 @@
 name: 缺陷报告 · Bug Report
-description: 反馈链式代理、ChainPanel 面板或侧栏安装器中的异常行为
+description: 反馈 LastHop 链式出口、LastHop Panel 面板或侧栏安装器中的异常行为
 title: "[Bug] "
 labels: ["bug"]
 body:
@@ -11,8 +11,8 @@ body:
     attributes:
       label: 使用版本
       options:
-        - 轻量版 ChainPanel
-        - 重编译版 Clash Verge 侧栏
+        - 轻量版 LastHop Panel
+        - 重编译版 LastHop for Clash Verge
         - 共享核心脚本 (core/chain.js)
     validations:
       required: true

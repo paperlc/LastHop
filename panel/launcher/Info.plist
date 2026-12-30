@@ -3,17 +3,17 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleExecutable</key>
-  <string>chainpanel</string>
+  <string>lasthop-panel</string>
   <key>CFBundleIdentifier</key>
-  <string>local.chainpanel.launcher</string>
+  <string>local.lasthop.panel</string>
   <key>CFBundleName</key>
-  <string>chainpanel</string>
+  <string>LastHop</string>
   <key>CFBundleDisplayName</key>
-  <string>chainpanel</string>
+  <string>LastHop</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.1.0</string>
+  <string>0.2.0</string>
   <key>CFBundleVersion</key>
-  <string>0.1.0</string>
+  <string>0.2.0</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>LSMinimumSystemVersion</key>

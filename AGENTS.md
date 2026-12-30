@@ -1,4 +1,4 @@
-# Clash Verge Exit 协作约定
+# LastHop 协作约定
 
 以 [GitHub Flow](https://docs.github.com/en/get-started/using-github/github-flow) 的短分支和 PR 为主，外部贡献参考 [Kubernetes 的 GitHub 工作流](https://github.com/kubernetes/community/blob/master/contributors/guide/github-workflow.md)。主分支随时应能构建。
 
@@ -26,9 +26,9 @@
 ## 验收和发布
 
 - 按 README 执行 Node、Go 及 Rust 测试。验证出口关闭时原行为不变，开启时保留直连、拒绝、自动组、手选节点和订阅切换。不得为测试改动真实用户的网络开关。
-- 仓库同时维护轻量版面板（ChainPanel，位于 `panel/`）与重编译版侧栏集成（位于 `verge/` 与 `installer/`），两者共用 `core/chain.js` 和 `Script.js` 中的同一段配置区块。轻量版只监听 `127.0.0.1` 并校验随机令牌，不得修改官方客户端；测试不得写入真实用户的 `Script.js`，一律使用临时目录。
+- 仓库同时维护轻量版面板（LastHop Panel，位于 `panel/`）与重编译版侧栏集成（LastHop for Clash Verge，位于 `verge/` 与 `installer/`），两者共用 `core/chain.js` 和 `Script.js` 中的同一段配置区块（内部保留 `ChainPanel v1` 兼容标记）。轻量版只监听 `127.0.0.1` 并校验随机令牌，不得修改官方客户端；测试不得写入真实用户的 `Script.js`，一律使用临时目录。
 - 轻量版界面在 `panel/ui/`（Vue 3 + TypeScript + Vite + Element Plus），产物内嵌进二进制。改动界面后必须通过 `npm --prefix panel/ui run build` 和 `go test ./...`；不得引入 CDN、远程字体或远程脚本，CSP 保持 `script-src 'self'`，不放开 `unsafe-inline` 或 `unsafe-eval`。不要提交 `panel/ui/dist` 与 `panel/ui/node_modules`。
 - 启动器只使用系统对话框，不另起常驻服务。运行状态文件权限为 0600，只含进程号和本机链接，正常退出、Ctrl+C 和 SIGTERM 时都要清理；不得把访问令牌或出口凭据写入日志、仓库和打包产物。`panel/launcher/macos.sh` 的产物在 `dist/`，不提交。
 - 重编译版的安装与卸载必须成对交付。在副本上测试重复安装、未知版本、应用和脚本被修改、失败恢复、原件摘要、签名和目录残留。只清理能确认属于本插件的内容。保留原应用、用户脚本、订阅和其他设置，不新增常驻服务。
 - 固定经过验证的 Verge 提交。检测到稳定版更新时开独立兼容性 Issue 和 PR，重新检查路径、补丁、签名、卸载和双平台构建，不能自动追踪上游 main。
-- 仅从审核通过的 main 提交打版本标签。使用 GitHub Releases 草稿，在同一个草稿中同时附上轻量版 `ChainPanel-*.zip` 与重编译版 `Exit-*.zip`，以及对应源码、许可证、校验和、签名状态、已知问题和回退方法。macOS 与 Windows 都要实机验证后才可标为稳定版。未经授权不发布，不静默替换用户应用。
+- 仅从审核通过的 main 提交打版本标签。使用 GitHub Releases 草稿，在同一个草稿中同时附上轻量版 `LastHop-Panel-*.zip` 与重编译版 `LastHop-Verge-*.zip`，以及对应源码、许可证、校验和、签名状态、已知问题和回退方法，并同步更新 `CHANGELOG.md`。macOS 与 Windows 都要实机验证后才可标为稳定版。未经授权不发布，不静默替换用户应用。

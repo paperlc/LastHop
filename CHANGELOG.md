@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to **LastHop** will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.2.0] - 2026-12-30
+
+### Changed
+- **Project renamed to LastHop** (`Static Exit Node Chaining for Clash Verge Rev`):
+  - Lightweight edition renamed to **LastHop Panel** (`lasthop-panel` / `LastHop.app` / `LastHop-Panel-<os>-<arch>.zip`).
+  - Recompiled sidebar edition renamed to **LastHop for Clash Verge** (`lasthop-setup` / `LastHop-Verge-<target>.zip`).
+  - Preserved internal `Script.js` block markers (`// ChainPanel v1 begin` / `end`), `.clash-verge-exit` backup state directory, and `Script.js.chain-backup` naming for seamless backward compatibility.
+- Upgraded GitHub Releases pipeline with structured bilingual release notes, versioned source archives, and `.github/release.yml` category definitions.
+
+## [0.1.0] - 2026-12-30
+
+### Added
+- **Lightweight standalone edition (`panel/`)**: Go local loopback server (`127.0.0.1` + random token + strict CSP) with embedded offline Vue 3 + TypeScript + Element Plus horizontal-vertical master-detail UI, collapsible sidebar, collapsible credentials/import panels, exit IP verification, and macOS `.app` launcher.
+- **Recompiled sidebar edition (`verge/` & `installer/`)**: Clash Verge Rev `v2.6.0` sidebar integration and Rust reversible installer/uninstaller with SHA-256 integrity checks.
+- **Shared core (`core/chain.js`)**: Rule-preserving exit node chaining keeping `DIRECT`, `REJECT`, manual selectors, and `url-test` auto groups intact.
+- **Open-source scaffolding**: MIT `LICENSE`, `THIRD_PARTY_NOTICES.md`, `CONTRIBUTING.md`, `SECURITY.md`, GitHub Issue Forms, and automated PR/push CI workflow.

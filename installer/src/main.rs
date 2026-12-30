@@ -121,7 +121,7 @@ fn run() -> Result<()> {
     let (app, profile) = platform::paths()?;
     let state = app.with_file_name(STATE);
     let installed = state.try_exists()?;
-    println!("Clash Verge Exit 2.6.0\n{}", app.display());
+    println!("LastHop for Clash Verge 2.6.0\n{}", app.display());
     if installed {
         println!(
             "卸载将恢复原版，并永久清除当前用户全局脚本中的出口列表及密码。输入 REMOVE 确认。"

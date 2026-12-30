@@ -213,7 +213,7 @@ func statePath() string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(dir, "chainpanel", "panel.state")
+	return filepath.Join(dir, "lasthop", "panel.state")
 }
 
 func readState(file string) (int, string) {
@@ -276,7 +276,7 @@ func systemUI() ui {
 				quoted[i] = appleScriptString(b)
 			}
 			script := fmt.Sprintf("button returned of (display dialog %s with title %s buttons {%s} default button %s)",
-				appleScriptString(message), appleScriptString("ChainPanel"), strings.Join(quoted, ", "), appleScriptString(primary))
+				appleScriptString(message), appleScriptString("LastHop"), strings.Join(quoted, ", "), appleScriptString(primary))
 			out, err := exec.Command("osascript", "-e", script).Output()
 			if err != nil {
 				return ""
@@ -311,7 +311,7 @@ func existing(state string, launcher bool, ui ui, alive func(int) bool) bool {
 		ui.open(link)
 		return false
 	}
-	switch ui.ask("ChainPanel 面板正在运行。", []string{"停止面板", "打开配置页", "取消"}, "打开配置页") {
+	switch ui.ask("LastHop 面板正在运行。", []string{"停止面板", "打开配置页", "取消"}, "打开配置页") {
 	case "打开配置页":
 		ui.open(link)
 	case "停止面板":
@@ -338,7 +338,7 @@ func main() {
 		return
 	}
 	if launcher && runtime.GOOS == "darwin" &&
-		sys.ask("启动 ChainPanel 面板？它会在浏览器中打开本机配置页。", []string{"取消", "启动"}, "启动") != "启动" {
+		sys.ask("启动 LastHop 面板？它会在浏览器中打开本机配置页。", []string{"取消", "启动"}, "启动") != "启动" {
 		return
 	}
 	ln, e := net.Listen("tcp4", "127.0.0.1:0")

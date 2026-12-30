@@ -1,6 +1,6 @@
 # 参与贡献 · Contributing
 
-感谢你对 **Clash Verge Exit** 的关注！本项目遵循 [GitHub Flow](https://docs.github.com/en/get-started/using-github/github-flow) 短分支与 PR 协作模式，主分支 `main` 应始终保持可构建、可测试。
+感谢你对 **LastHop** 的关注！本项目遵循 [GitHub Flow](https://docs.github.com/en/get-started/using-github/github-flow) 短分支与 PR 协作模式，主分支 `main` 应始终保持可构建、可测试。
 
 ## 开始之前
 
@@ -11,10 +11,10 @@
 
 ## 目录分工
 
-- `core/`：两版共用的链式代理注入脚本（`chain.js`）、单元测试与 Go 内嵌桥接。
-- `panel/`：轻量版 **ChainPanel**（Go 本地服务、`panel/ui/` 前端与 `panel/launcher/` macOS 启动器）。
-- `verge/`：重编译版 Clash Verge Rev 侧栏集成源码、补丁脚本与测试。
-- `installer/`：重编译版 Rust 可逆安装与卸载器（`exit-setup`）。
+- `core/`：两版共用的链式出口注入脚本（`chain.js`）、单元测试与 Go 内嵌桥接。
+- `panel/`：轻量版 **LastHop Panel**（Go 本地服务、`panel/ui/` 前端与 `panel/launcher/` macOS 启动器）。
+- `verge/`：重编译版 **LastHop for Clash Verge** 侧栏集成源码、补丁脚本与测试。
+- `installer/`：重编译版 Rust 可逆安装与卸载器（`lasthop-setup`）。
 
 ## 开发与自检要求
 
@@ -42,9 +42,9 @@ VERGE_SOURCE=../verge node --test verge/install.test.mjs
 
 ## 安全与提交红线
 
-- **禁止提交敏感信息或构建产物**：个人代理地址、账号密码、订阅链接、真实 `Script.js`、备份文件（`*.chain-backup`）、签名密钥、`chainpanel` 二进制、`dist/`、`panel/ui/dist/`、`node_modules/` 与 `installer/target/`。
+- **禁止提交敏感信息或构建产物**：个人代理地址、账号密码、订阅链接、真实 `Script.js`、备份文件（`*.chain-backup`）、签名密钥、`lasthop-panel` 二进制、`dist/`、`panel/ui/dist/`、`node_modules/` 与 `installer/target/`。
 - **不破坏用户环境**：测试一律使用临时目录，不得修改真实用户的 Clash Verge 配置或系统网络开关。
 - **严格离线与 CSP**：`panel/ui/` 不得引入任何 CDN、远程字体或远程脚本；`panel/main.go` 中的 CSP 保持 `script-src 'self'; style-src 'self'`，不得放宽为 `unsafe-inline` 或 `unsafe-eval`。
-- **可逆性保证**：重编译版的安装与卸载必须成对验证，只清理明确属于本插件的文件与配置区块，完整保留用户原有脚本、订阅与设置。
+- **可逆性与兼容性保证**：保留 `Script.js` 内的 `// ChainPanel v1 begin` 区块格式以向后兼容；重编译版的安装与卸载必须成对验证，只清理明确属于本插件的文件与配置区块，完整保留用户原有脚本、订阅与设置。
 
 更多维护者发布与协作细节见 [AGENTS.md](AGENTS.md)。

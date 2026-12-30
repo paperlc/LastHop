@@ -390,7 +390,7 @@ onUnmounted(() => {
               <el-icon :size="17"><Connection /></el-icon>
             </span>
             <div v-show="!sidebarCollapsed" class="brand-meta">
-              <strong>ChainPanel</strong>
+              <strong>LastHop</strong>
               <small>Clash Verge</small>
             </div>
           </div>
@@ -786,7 +786,7 @@ onUnmounted(() => {
                 <strong>移除链式配置</strong>
               </div>
               <p>
-                删除 <code>Script.js</code> 中的 ChainPanel 脚本区块并恢复原脚本，同时清空所有已保存出口。仅剩最后一个出口时需通过此操作删除。
+                删除 <code>Script.js</code> 中的 LastHop 链式配置区块并恢复原脚本，同时清空所有已保存出口。仅剩最后一个出口时需通过此操作删除。
               </p>
               <el-button id="remove" size="small" type="danger" plain :icon="Delete" :disabled="locked" @click="call('remove')">
                 移除配置并恢复原脚本

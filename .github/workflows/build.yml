@@ -1,4 +1,4 @@
-name: Build Clash Verge with Exit
+name: Build LastHop Release
 on:
   workflow_dispatch:
   push:
@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 jobs:
-  package:
+  verge-sidebar:
     strategy:
       fail-fast: false
       matrix:
@@ -58,37 +58,37 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir ../Exit-Setup
-          cp LICENSE ../Exit-Setup/LICENSE-Clash-Verge-Rev
-          cp ../plugin/LICENSE ../Exit-Setup/LICENSE
-          cp ../plugin/THIRD_PARTY_NOTICES.md ../plugin/README.md ../Exit-Setup/
+          mkdir ../LastHop-Setup
+          cp LICENSE ../LastHop-Setup/LICENSE-Clash-Verge-Rev
+          cp ../plugin/LICENSE ../LastHop-Setup/LICENSE
+          cp ../plugin/THIRD_PARTY_NOTICES.md ../plugin/README.md ../LastHop-Setup/
           root=target/${{ matrix.target }}/release
           if [[ "$RUNNER_OS" == macOS ]]; then
             app="$root/bundle/macos/Clash Verge.app"
             codesign --force --deep --sign - "$app"
             codesign --verify --deep --strict "$app"
-            ditto -c -k --keepParent "$app" ../Exit-Setup/payload.bin
+            ditto -c -k --keepParent "$app" ../LastHop-Setup/payload.bin
           else
-            cp "$root/clash-verge.exe" ../Exit-Setup/payload.bin
+            cp "$root/clash-verge.exe" ../LastHop-Setup/payload.bin
           fi
           cd ../plugin/installer
           cargo +1.100.1 test --locked
-          export EXIT_PAYLOAD_SHA256=$(node -e "console.log(require('crypto').createHash('sha256').update(require('fs').readFileSync('../../Exit-Setup/payload.bin')).digest('hex'))")
+          export EXIT_PAYLOAD_SHA256=$(node -e "console.log(require('crypto').createHash('sha256').update(require('fs').readFileSync('../../LastHop-Setup/payload.bin')).digest('hex'))")
           cargo +1.100.1 build --locked --release
-          dest=Exit-${{ matrix.target }}.zip
+          dest=LastHop-Verge-${{ matrix.target }}.zip
           if [[ "$RUNNER_OS" == macOS ]]; then
-            cp target/release/exit-setup ../../Exit-Setup/
+            cp target/release/lasthop-setup ../../LastHop-Setup/
             cd ../..
-            ditto --norsrc -c -k --keepParent Exit-Setup "$dest"
+            ditto --norsrc -c -k --keepParent LastHop-Setup "$dest"
           else
-            cp target/release/exit-setup.exe ../../Exit-Setup/
+            cp target/release/lasthop-setup.exe ../../LastHop-Setup/
             cd ../..
-            7z a "$dest" Exit-Setup
+            7z a "$dest" LastHop-Setup
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: Clash-Verge-Exit-${{ matrix.target }}
-          path: Exit-${{ matrix.target }}.zip
+          name: LastHop-Verge-${{ matrix.target }}
+          path: LastHop-Verge-${{ matrix.target }}.zip
           if-no-files-found: error
 
   panel:
@@ -112,6 +112,7 @@ jobs:
         working-directory: plugin/panel/ui
       - run: npm run build
         working-directory: plugin/panel/ui
+      - run: go vet ./...
       - run: go test ./...
       - run: node --test core/chain.test.mjs verge/view.test.mjs
       - name: Build standalone panel
@@ -121,12 +122,12 @@ jobs:
           for target in darwin/arm64 darwin/amd64 windows/amd64 linux/amd64; do
             os=${target%/*}
             arch=${target#*/}
-            dir="pkg/ChainPanel-$os-$arch"
+            dir="pkg/LastHop-Panel-$os-$arch"
             mkdir -p "$dir"
-            name=chainpanel
+            name=lasthop-panel
             flags="-s -w"
             if [[ "$os" == windows ]]; then
-              name=chainpanel.exe
+              name=lasthop-panel.exe
               flags="-s -w -H=windowsgui"
             fi
             CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "$flags" -o "$dir/$name" ./panel
@@ -134,17 +135,17 @@ jobs:
             if [[ "$os" == darwin ]]; then
               cp -r panel/launcher "$dir/"
             fi
-            (cd pkg && zip -qr "../dist/ChainPanel-$os-$arch.zip" "ChainPanel-$os-$arch")
+            (cd pkg && zip -qr "../dist/LastHop-Panel-$os-$arch.zip" "LastHop-Panel-$os-$arch")
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: ChainPanel
-          path: plugin/dist/ChainPanel-*.zip
+          name: LastHop-Panel
+          path: plugin/dist/LastHop-Panel-*.zip
           if-no-files-found: error
 
   draft:
     if: github.event_name == 'push'
-    needs: [package, panel]
+    needs: [verge-sidebar, panel]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -168,8 +169,34 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git archive --prefix=plugin/ HEAD | gzip > assets/plugin.tar.gz
-          git -C upstream archive --prefix=upstream/ HEAD | gzip > assets/upstream.tar.gz
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          git archive --prefix="lasthop-${tag}/" HEAD | gzip > "assets/lasthop-${tag}-source.tar.gz"
+          git -C upstream archive --prefix="clash-verge-rev-v2.6.0/" HEAD | gzip > "assets/clash-verge-rev-v2.6.0-source.tar.gz"
           (cd assets && sha256sum *.zip *.tar.gz > SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" assets/* --draft --prerelease --verify-tag \
-            --title "Exit $GITHUB_REF_NAME" --notes "Unofficial test build. Exit-<target>.zip is the sidebar edition for Verge 2.6.0: it replaces the official app, has no developer signing or notarization, and can be removed with its installer. ChainPanel-<os>-<arch>.zip is the lightweight edition: a standalone local panel that works with the official client unchanged. Both share core/chain.js and the same Script.js block. Install the official client first, use one edition at a time, and check SHA256SUMS. See README for installation, removal, source and limitations."
+          cat > release-notes.md <<EOF
+          ## LastHop ${tag}
+
+          > 预发布草稿（Pre-release Draft）：请在 macOS 与 Windows 实机核对安装、切换与回退后再标为稳定版。
+
+          ### 下载说明
+
+          | 版本 | 文件 | 说明 |
+          | --- | --- | --- |
+          | **轻量版 · LastHop Panel（推荐）** | \`LastHop-Panel-<os>-<arch>.zip\` | 独立本机离线面板，**不改动官方 Clash Verge Rev**；macOS 包附带 \`launcher/macos.sh\` 可一键生成 \`LastHop.app\` |
+          | **重编译版 · LastHop for Clash Verge** | \`LastHop-Verge-<target>.zip\` | 基于 Clash Verge Rev \`v2.6.0\`（\`a5f58a7f\`）内置侧栏「出口」页，附带可逆安装/卸载器 \`lasthop-setup\` |
+          | **对应源码与校验和** | \`lasthop-${tag}-source.tar.gz\`、\`clash-verge-rev-v2.6.0-source.tar.gz\`、\`SHA256SUMS\` | 完整源码（遵循 MIT 与上游 GPL-3.0）及全部产物 SHA-256 校验和 |
+
+          ### 校验与使用提醒
+
+          - **核对校验和**：下载后请运行 \`shasum -a 256 -c SHA256SUMS\`（macOS）或 \`sha256sum -c SHA256SUMS\`（Linux）。
+          - **先装官方版**：两种版本均需先运行一次官方 Clash Verge Rev 加载订阅（确保存在 \`profiles/Script.js\`），同一时间只使用一种界面保存配置。
+          - **签名状态**：测试包未附带商业开发者签名或 Apple 公证，macOS / Windows 首次运行可能弹出安全拦截提示。
+          - **回退方式**：
+            - **LastHop Panel**：在面板「规则与维护 → 移除配置」一键清除脚本区块并恢复原脚本；
+            - **LastHop for Clash Verge**：完全退出客户端后运行同目录 \`lasthop-setup\` 输入 \`REMOVE\` 恢复原版应用与脚本（升级官方 Clash Verge 前请先卸载）。
+
+          完整变更记录与文档请参见 [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/CHANGELOG.md) 与 [README.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/README.md)。
+          EOF
+          gh release create "$tag" assets/* --draft --prerelease --verify-tag \
+            --title "LastHop $tag" --notes-file release-notes.md

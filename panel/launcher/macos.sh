@@ -1,19 +1,19 @@
 #!/bin/sh
-# Assemble ChainPanel.app around a built chainpanel binary (macOS only).
-#   sh panel/launcher/macos.sh [path/to/chainpanel] [output/dir]
+# Assemble LastHop.app around a built lasthop-panel binary (macOS only).
+#   sh panel/launcher/macos.sh [path/to/lasthop-panel] [output/dir]
 set -eu
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 parent_dir=$(CDPATH= cd -- "$script_dir/.." && pwd)
 repo_root=$(CDPATH= cd -- "$script_dir/../.." && pwd)
 
 # Support running both from the repository root (panel/launcher/macos.sh) and
-# from an extracted release archive (launcher/macos.sh next to chainpanel).
+# from an extracted release archive (launcher/macos.sh next to lasthop-panel).
 if [ -n "${1:-}" ]; then
   bin=$1
-elif [ -x "$parent_dir/chainpanel" ]; then
-  bin="$parent_dir/chainpanel"
+elif [ -x "$parent_dir/lasthop-panel" ]; then
+  bin="$parent_dir/lasthop-panel"
 else
-  bin="$repo_root/chainpanel"
+  bin="$repo_root/lasthop-panel"
 fi
 
 if [ -n "${2:-}" ]; then
@@ -25,14 +25,14 @@ else
 fi
 
 if [ ! -x "$bin" ]; then
-  echo "找不到可执行文件 $bin，请先执行 go build -trimpath -o chainpanel ./panel" >&2
+  echo "找不到可执行文件 $bin，请先执行 go build -trimpath -o lasthop-panel ./panel" >&2
   exit 1
 fi
 
-app="$out/ChainPanel.app"
+app="$out/LastHop.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$bin" "$app/Contents/MacOS/chainpanel"
+cp "$bin" "$app/Contents/MacOS/lasthop-panel"
 cp "$script_dir/Info.plist" "$app/Contents/Info.plist"
 
 for notice in \
@@ -47,7 +47,7 @@ for notice in \
   fi
 done
 
-chmod 755 "$app/Contents/MacOS/chainpanel"
+chmod 755 "$app/Contents/MacOS/lasthop-panel"
 if command -v codesign >/dev/null 2>&1; then
   codesign --force --deep --sign - "$app" >/dev/null 2>&1 || echo "提示：ad-hoc 签名失败，app 仍可在本机运行" >&2
 fi

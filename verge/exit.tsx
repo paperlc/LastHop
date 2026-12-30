@@ -90,7 +90,7 @@ export default function ExitPage() {
   return <BasePage title="出口">
     <Stack spacing={2} sx={{ px: 3, py: 2 }}>
       {error && <Alert severity="error">{error}</Alert>}
-      <Typography variant="caption" color="text.secondary">Exit · Verge 2.6.0 · 更新官方版前请先卸载出口插件</Typography>
+      <Typography variant="caption" color="text.secondary">LastHop · Verge 2.6.0 · 更新官方版前请先卸载插件</Typography>
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
         <Typography variant="subtitle1">链式代理</Typography>
         <Switch checked={active} disabled={busy || !rows.length}
