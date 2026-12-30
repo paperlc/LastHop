@@ -12,7 +12,7 @@
 ## 仓库目录结构
 
 - `core/`：两版共用的链式出口注入脚本（`chain.js`）、单元测试与 Go 内嵌桥接（`embed.go`）。
-- `panel/`：轻量版 **LastHop Panel**（Go 本地服务、`panel/ui/` 离线前端与 `panel/launcher/` macOS 启动器）。
+- `panel/`：轻量版 **LastHop Panel**（Go 本地服务、`panel/ui/` 离线前端、`panel/window_*.go/.m/.c` 系统 WebView 窗口外壳与 `panel/launcher/` macOS 打包脚本）。
 - `verge/`：重编译版 **LastHop for Clash Verge** 侧栏集成源码、补丁脚本与测试。
 - `installer/`：重编译版 Rust 可逆安装与卸载器（`lasthop-setup`）。
 - `docs/images/`：README 使用的脱敏界面截图。
@@ -22,7 +22,7 @@
 
 ### 轻量版（LastHop Panel）
 
-环境要求：Go 1.24+、Node.js 24+。
+环境要求：Go 1.24+、Node.js 24+；macOS 需要 Xcode Command Line Tools（clang 编译 WKWebView 外壳），Linux 需要 gcc（编译 dlopen 外壳，运行时再加载 GTK3 / WebKitGTK），Windows 构建为纯 Go（WebView2）。
 
 ```sh
 # 1. 构建离线前端（产物位于 panel/ui/dist，不提交）
@@ -34,9 +34,10 @@ go vet ./...
 go test ./...
 node --test core/chain.test.mjs verge/view.test.mjs verge/install.test.mjs
 
-# 3. 编译当前平台二进制
+# 3. 编译当前平台二进制（默认弹出系统 WebView 独立窗口；加 --browser 可回退浏览器）
 go build -trimpath -o lasthop-panel ./panel
 # Windows 隐藏控制台：go build -trimpath -ldflags="-s -w -H=windowsgui" -o lasthop-panel.exe ./panel
+# 关闭 cgo 时（CGO_ENABLED=0）自动回退浏览器模式
 
 # 4. 仅 macOS：组装 dist/LastHop.app
 sh panel/launcher/macos.sh

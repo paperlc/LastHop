@@ -30,6 +30,7 @@ type Reply = {
   entries?: Exit[]
   hasPassword?: boolean
   settings?: Partial<Exit> & { on?: boolean }
+  window?: boolean
 }
 type NavKey = 'exits' | 'manage'
 
@@ -51,6 +52,7 @@ const current = ref(-1)
 const on = ref(false)
 const savedOn = ref(false)
 const mac = ref(false)
+const appWindow = ref(false)
 const restart = ref(false)
 const hasPassword = ref(false)
 const checking = ref(false)
@@ -291,6 +293,7 @@ async function call(action: string, forget = false, index = current.value) {
     })
     if (!res.ok) throw new Error('http ' + res.status)
     const result: Reply = await res.json()
+    if (typeof result.window === 'boolean') appWindow.value = result.window
     if (result.error) {
       say(result.error, 'error')
       return
@@ -377,7 +380,11 @@ onUnmounted(() => {
 
 <template>
   <div v-if="exited" class="done">
-    <el-result icon="success" title="面板已退出" sub-title="可以直接关闭此标签页。" />
+    <el-result
+      icon="success"
+      :title="appWindow ? '应用已退出' : '面板已退出'"
+      :sub-title="appWindow ? '窗口即将关闭。' : '可以直接关闭此标签页。'"
+    />
   </div>
 
   <div v-else class="viewport">
@@ -511,11 +518,11 @@ onUnmounted(() => {
             type="button"
             class="foot-btn danger"
             :disabled="busy"
-            title="退出面板"
+            :title="appWindow ? '退出应用' : '退出面板'"
             @click="call('exit')"
           >
             <el-icon :size="15"><SwitchButton /></el-icon>
-            <span v-show="!sidebarCollapsed">退出面板</span>
+            <span v-show="!sidebarCollapsed">{{ appWindow ? '退出应用' : '退出面板' }}</span>
           </button>
         </div>
       </aside>
@@ -756,7 +763,9 @@ onUnmounted(() => {
               </el-collapse-item>
               <el-collapse-item title="安全与隐私说明" name="privacy">
                 <p class="guide-p">
-                  面板仅监听 <code>127.0.0.1</code> 并校验随机令牌，不加载任何远程资源；空闲 30 分钟后自动退出。
+                  面板仅监听 <code>127.0.0.1</code> 并校验随机令牌，不加载任何远程资源；{{
+                    appWindow ? '关闭窗口即退出应用' : '空闲 30 分钟后自动退出'
+                  }}。
                   凭据保存在本机全局脚本及备份中，请勿公开这些文件。
                 </p>
               </el-collapse-item>

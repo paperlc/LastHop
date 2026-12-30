@@ -4,6 +4,18 @@ All notable changes to **LastHop** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-30
+
+### Added
+- LastHop Panel 默认改为独立应用窗口：macOS 使用系统 WKWebView，Windows 使用 WebView2，Linux 运行时动态加载 GTK3 + WebKitGTK；界面仍为原有离线 Vue 页面。
+- 新增统一应用图标（青色渐变圆角方块 + 双节点连接标志，矢量源文件位于 `panel/launcher/icon.svg`）：macOS 打包 `AppIcon.icns`，Windows 内嵌 `.ico` 资源并设为窗口图标，Linux 内嵌 PNG 并设为 GTK 窗口图标。
+- 关闭窗口即完全退出进程并清理 `panel.state`；再次启动时若面板已在运行，会通过 `/activate` 把已有窗口提到前台。
+- 保留 `--browser` 参数回退默认浏览器；无图形环境或缺少 WebView 运行库时也会自动回退。
+
+### Changed
+- 原生窗口模式下生命周期跟随窗口，不再使用 30 分钟空闲自动退出；浏览器模式保持原行为，界面文案区分「退出应用 / 退出面板」。
+- CI 与发布工作流按平台启用 cgo（macOS / Linux）或纯 Go WebView2（Windows），并补充 go-webview2、go-winloader、WebView2 SDK 与 golang.org/x/sys 许可声明。
+
 ## [0.3.1] - 2026-12-30
 
 ### Fixed

@@ -86,6 +86,7 @@ func restart() bool {
 	}
 	return false
 }
+
 func check(script string) string {
 	data, _ := os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(script)), "clash-verge.yaml"))
 	match := regexp.MustCompile(`(?m)^mixed-port:\s*([0-9]+)`).FindSubmatch(data)
@@ -110,7 +111,20 @@ func check(script string) string {
 	return ""
 }
 
-func handler(host, key, script string, idle *time.Timer) http.Handler {
+// panel holds the state shared by the HTTP handler. In native window mode the
+// window owns the process lifetime and there is no idle timer; in browser mode
+// the page stays alive for 30 idle minutes, like before.
+type panel struct {
+	host     string
+	key      string
+	script   string
+	idle     *time.Timer
+	native   bool
+	activate func()
+	exit     func()
+}
+
+func (p *panel) handler() http.Handler {
 	var mutex sync.Mutex
 	var last string
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -118,7 +132,7 @@ func handler(host, key, script string, idle *time.Timer) http.Handler {
 		w.Header().Set("Content-Security-Policy", policy)
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		if r.Host != host {
+		if r.Host != p.host {
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}
@@ -126,21 +140,33 @@ func handler(host, key, script string, idle *time.Timer) http.Handler {
 			static(w, r)
 			return
 		}
-		if r.Method != http.MethodPost || r.Header.Get("X-Panel") != key || r.Header.Get("Origin") != "http://"+host {
+		if r.Method != http.MethodPost || r.Header.Get("X-Panel") != p.key || r.Header.Get("Origin") != "http://"+p.host {
 			http.Error(w, "Forbidden", http.StatusForbidden)
+			return
+		}
+		if r.URL.Path == "/activate" {
+			if p.native && p.activate != nil {
+				p.activate()
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]bool{"focused": p.native})
 			return
 		}
 		mutex.Lock()
 		defer mutex.Unlock()
-		idle.Reset(30 * time.Minute)
+		if p.idle != nil {
+			p.idle.Reset(30 * time.Minute)
+		}
 		w.Header().Set("Content-Type", "application/json")
-		result := map[string]any{"mac": runtime.GOOS == "darwin"}
+		result := map[string]any{"mac": runtime.GOOS == "darwin", "window": p.native}
 		defer func() { json.NewEncoder(w).Encode(result) }()
 		if r.URL.Path == "/exit" {
-			idle.Reset(time.Second)
+			if p.exit != nil {
+				p.exit()
+			}
 			return
 		}
-		raw, err := os.ReadFile(script)
+		raw, err := os.ReadFile(p.script)
 		if err != nil {
 			result["error"] = "找不到 Clash Verge Rev 的 profiles/Script.js，请先运行一次客户端。"
 			return
@@ -153,7 +179,7 @@ func handler(host, key, script string, idle *time.Timer) http.Handler {
 		switch r.URL.Path {
 		case "/load":
 		case "/check":
-			result["ip"] = check(script)
+			result["ip"] = check(p.script)
 			return
 		case "/save", "/remove":
 			if last != string(raw) {
@@ -177,11 +203,11 @@ func handler(host, key, script string, idle *time.Timer) http.Handler {
 					return
 				}
 			}
-			if e := save(script, last, req.Settings, r.URL.Path == "/remove"); e != nil {
+			if e := save(p.script, last, req.Settings, r.URL.Path == "/remove"); e != nil {
 				result["error"] = e.Error()
 				return
 			}
-			raw, err = os.ReadFile(script)
+			raw, err = os.ReadFile(p.script)
 			if err != nil {
 				result["error"] = "请重新打开面板"
 				return
@@ -206,8 +232,9 @@ func handler(host, key, script string, idle *time.Timer) http.Handler {
 	})
 }
 
-// A running panel publishes its link so a second launch reuses it instead of
-// starting another writer for the same Script.js.
+// A running panel publishes its link so a second launch focuses the existing
+// window (or reopens the page in browser mode) instead of starting another
+// writer for the same Script.js.
 func statePath() string {
 	dir, err := os.UserConfigDir()
 	if err != nil {
@@ -259,86 +286,87 @@ func alive(pid int) bool {
 }
 
 type ui struct {
-	ask  func(message string, buttons []string, primary string) string
-	open func(link string)
-	stop func(pid int)
+	open func(link string) error
 }
 
-func appleScriptString(s string) string {
-	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
-}
-
-func systemUI() ui {
-	return ui{
-		ask: func(message string, buttons []string, primary string) string {
-			quoted := make([]string, len(buttons))
-			for i, b := range buttons {
-				quoted[i] = appleScriptString(b)
-			}
-			script := fmt.Sprintf("button returned of (display dialog %s with title %s buttons {%s} default button %s)",
-				appleScriptString(message), appleScriptString("LastHop"), strings.Join(quoted, ", "), appleScriptString(primary))
-			out, err := exec.Command("osascript", "-e", script).Output()
-			if err != nil {
-				return ""
-			}
-			return strings.TrimSpace(string(out))
-		},
-		open: func(link string) { _ = exec.Command("open", link).Start() },
-		stop: func(pid int) {
-			p, err := os.FindProcess(pid)
-			if err != nil {
-				return
-			}
-			if runtime.GOOS == "windows" {
-				_ = p.Kill()
-				return
-			}
-			_ = p.Signal(syscall.SIGTERM)
-		},
+func browserCommand(link string) *exec.Cmd {
+	switch runtime.GOOS {
+	case "windows":
+		return exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", link)
+	case "darwin":
+		return exec.Command("open", link)
+	default:
+		return exec.Command("xdg-open", link)
 	}
 }
 
+func systemUI() ui {
+	return ui{open: func(link string) error { return browserCommand(link).Start() }}
+}
+
+func browserMode() bool {
+	for _, arg := range os.Args[1:] {
+		if arg == "--browser" {
+			return true
+		}
+	}
+	return false
+}
+
+// focusRunning asks the panel behind link to bring its window to the front.
+// Browser-mode panels (and older builds) answer focused=false.
+func focusRunning(pid int, link string) bool {
+	u, err := url.Parse(link)
+	if err != nil || u.Scheme != "http" || u.Host == "" || u.Fragment == "" {
+		return false
+	}
+	allowForeground(pid)
+	req, err := http.NewRequest(http.MethodPost, "http://"+u.Host+"/activate", strings.NewReader("{}"))
+	if err != nil {
+		return false
+	}
+	req.Header.Set("X-Panel", u.Fragment)
+	req.Header.Set("Origin", "http://"+u.Host)
+	req.Header.Set("Content-Type", "application/json")
+	client := &http.Client{
+		Timeout:   2 * time.Second,
+		Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true},
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return false
+	}
+	var out struct {
+		Focused bool `json:"focused"`
+	}
+	return json.NewDecoder(resp.Body).Decode(&out) == nil && out.Focused
+}
+
 // existing handles a panel that is already running and reports whether the
-// caller should start a new one. Without the launcher flag a second launch
-// simply reopens the running page.
-func existing(state string, launcher bool, ui ui, alive func(int) bool) bool {
+// caller should start a new one.
+func existing(state string, ui ui, alive func(int) bool, focus func(int, string) bool) bool {
 	pid, link := readState(state)
 	if !alive(pid) || link == "" {
 		removeState(state)
 		return true
 	}
-	if !launcher {
-		ui.open(link)
-		return false
-	}
-	switch ui.ask("LastHop 面板正在运行。", []string{"停止面板", "打开配置页", "取消"}, "打开配置页") {
-	case "打开配置页":
-		ui.open(link)
-	case "停止面板":
-		ui.stop(pid)
+	if !focus(pid, link) {
+		_ = ui.open(link)
 	}
 	return false
 }
 
-// launcherMode is on for an explicit --launcher flag or when the binary is
-// started by Finder from a ChainPanel.app bundle.
-func launcherMode() bool {
-	if len(os.Args) > 1 && os.Args[1] == "--launcher" {
-		return true
-	}
-	exe, err := os.Executable()
-	return err == nil && strings.Contains(filepath.ToSlash(exe), ".app/Contents/MacOS/")
-}
-
 func main() {
-	launcher := launcherMode()
+	// Cocoa, GTK and the WebView2 message loop must run on the main thread.
+	runtime.LockOSThread()
+
 	sys := systemUI()
 	state := statePath()
-	if !existing(state, launcher, sys, alive) {
-		return
-	}
-	if launcher && runtime.GOOS == "darwin" &&
-		sys.ask("启动 LastHop 面板？它会在浏览器中打开本机配置页。", []string{"取消", "启动"}, "启动") != "启动" {
+	if !existing(state, sys, alive, focusRunning) {
 		return
 	}
 	ln, e := net.Listen("tcp4", "127.0.0.1:0")
@@ -350,29 +378,50 @@ func main() {
 	key := rand.Text()
 	script := locate()
 	link := "http://" + host + "/#" + key
-	quit := func() { removeState(state); os.Exit(0) }
+	quit := func() {
+		removeState(state)
+		_ = ln.Close()
+		os.Exit(0)
+	}
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 	go func() { <-signals; quit() }()
-	idle := time.AfterFunc(30*time.Minute, quit)
-	defer removeState(state)
 	writeState(state, os.Getpid(), link)
-	var launch *exec.Cmd
-	if runtime.GOOS == "windows" {
-		launch = exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", link)
-	} else {
-		launch = exec.Command("open", link)
+	defer removeState(state)
+
+	p := &panel{host: host, key: key, script: script}
+	if !browserMode() {
+		win, err := newNativeWindow(link, windowTitle)
+		if err == nil {
+			p.native = true
+			p.activate = win.Focus
+			p.exit = func() { time.AfterFunc(400*time.Millisecond, quit) }
+			server := &http.Server{
+				Handler:           p.handler(),
+				ReadHeaderTimeout: 5 * time.Second,
+				ReadTimeout:       10 * time.Second,
+			}
+			fmt.Println(link)
+			go func() { _ = server.Serve(ln) }()
+			_ = win.Run()
+			return
+		}
+		fmt.Fprintln(os.Stderr, "LastHop: 原生窗口不可用，改用浏览器打开：", err)
 	}
-	if err := launch.Start(); err != nil {
+
+	idle := time.AfterFunc(30*time.Minute, quit)
+	defer idle.Stop()
+	p.idle = idle
+	p.exit = func() { idle.Reset(time.Second) }
+	if err := sys.open(link); err != nil {
 		fmt.Println("Browser unavailable")
 		return
 	}
-	go launch.Wait()
 	server := &http.Server{
-		Handler:           handler(host, key, script, idle),
+		Handler:           p.handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 	}
 	fmt.Println(link)
-	server.Serve(ln)
+	_ = server.Serve(ln)
 }

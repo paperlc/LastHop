@@ -45,7 +45,7 @@
 - **一次配置，长期沿用**：切换前置节点、自动测速组或更新订阅时，静态出口自动跟随生效。
 - **多出口高效管理**：支持保存多个静态出口一键切换、整行粘贴 `地址:端口:账号:密码` 自动拆分、保留已存密码、实时检测当前实际出口 IP。
 - **双形态可选**：
-  - **LastHop Panel（推荐）**：独立轻量桌面/本地面板，**不修改官方 Clash Verge 客户端**，支持 macOS、Windows 与 Linux。
+  - **LastHop Panel（推荐）**：独立轻量桌面面板，默认用系统 WebView 弹出自己的应用窗口（关闭窗口即退出），**不修改官方 Clash Verge 客户端**，支持 macOS、Windows 与 Linux。
   - **LastHop for Clash Verge（进阶）**：直接在客户端侧栏内置「出口」页面，附带可逆安装与卸载工具。
 - **纯本地、可回退**：所有界面与逻辑完全离线，不请求任何外部资源；修改配置前自动备份原脚本，随时可一键移除并还原。
 
@@ -61,13 +61,15 @@
 
 | 平台 | 下载文件 | 启动方式 |
 | --- | --- | --- |
-| **macOS (Apple Silicon / Intel)** | `LastHop-Panel-macos-arm64.zip` / `amd64.zip` | 直接双击压缩包内的 **`LastHop.app`** |
-| **Windows (64 位 / ARM64)** | `LastHop-Panel-windows-amd64.zip` / `arm64.zip` | 直接双击 **`lasthop-panel.exe`** |
-| **Linux (64 位)** | `LastHop-Panel-linux-amd64.zip` | 终端运行 `./lasthop-panel` |
+| **macOS (Apple Silicon / Intel)** | `LastHop-Panel-macos-arm64.zip` / `amd64.zip` | 直接双击压缩包内的 **`LastHop.app`**，弹出独立应用窗口 |
+| **Windows (64 位 / ARM64)** | `LastHop-Panel-windows-amd64.zip` / `arm64.zip` | 直接双击 **`lasthop-panel.exe`**，弹出独立应用窗口（系统 WebView2，无控制台黑框） |
+| **Linux (64 位)** | `LastHop-Panel-linux-amd64.zip` | 终端运行 `./lasthop-panel`，弹出独立窗口（需 GTK3 + WebKitGTK，缺失时自动回退浏览器） |
+
+> 如需改用默认浏览器打开，可附加参数 `--browser`（例如远程或无图形环境）。应用窗口点左上角叉号即完全退出进程，再次双击图标可重新打开；窗口已开着时重复双击只会把已有窗口提到前台。
 
 **四步上手：**
 
-1. 启动 LastHop 后会自动在浏览器打开本地配置面板；
+1. 启动 LastHop 后会自动弹出独立应用窗口（不再占用浏览器标签页）；
 2. 点击「添加」，逐项填写或使用「整行导入」（`地址:端口:账号:密码`），确认协议（SOCKS5 / HTTP / HTTPS）；
 3. 点击「保存配置」（macOS 可勾选「保存后重启 Clash」自动生效；Windows / Linux 重新加载订阅或重启客户端即可）；
 4. 回到 Clash Verge「代理」页照常选节点或自动测速，点击左侧栏「检测」确认实际出口 IP。
@@ -97,7 +99,7 @@ flowchart LR
 ```
 
 - **共享核心（`core/`）**：利用 Clash Verge 的全局扩展脚本机制，在运行期将原有显式节点重命名为内部前置跳点，并以原节点名建立指向该前置的静态出口代理，从而做到**不改分流规则、不改策略组、不破坏原有脚本**。
-- **轻量面板（`panel/`）**：Go 编写的单文件本机服务，内嵌 Vue 3 + TypeScript + Element Plus 构建的离线前端；仅监听 `127.0.0.1` 并校验启动随机令牌与严格 CSP，无常驻后台，空闲自动退出。
+- **轻量面板（`panel/`）**：Go 编写的单文件本机服务，内嵌 Vue 3 + TypeScript + Element Plus 构建的离线前端；默认通过系统 WebView（macOS WKWebView、Windows WebView2、Linux WebKitGTK）弹出独立应用窗口，关闭窗口即退出进程，传 `--browser` 可回退默认浏览器；仅监听 `127.0.0.1` 并校验启动随机令牌与严格 CSP，无常驻后台。
 - **侧栏集成与安装器（`verge/`、`installer/`）**：面向固定上游版本的轻量 UI 补丁，配合 Rust 编写的可逆安装器，在替换与卸载前后全程校验文件摘要与脚本完整性，避免误改用户数据。
 
 ---
@@ -132,6 +134,18 @@ xattr -cr LastHop.app
 </details>
 
 <details>
+<summary><strong>为什么启动后弹出了浏览器而不是应用窗口？</strong></summary>
+
+以下情况会自动回退到默认浏览器打开，功能不受影响：
+
+- 启动时传入了 `--browser` 参数；
+- Windows 缺少 WebView2 运行时（安装 Microsoft Edge WebView2 Runtime 即可）；
+- Linux 缺少 GTK3 / WebKitGTK（安装 `libgtk-3-0` 与 `webkit2gtk` 4.0 / 4.1 运行库即可）；
+- 当前系统为无图形环境或构建时关闭了 cgo。
+
+</details>
+
+<details>
 <summary><strong>如何临时关闭或彻底卸载还原？</strong></summary>
 
 - **临时停用**：关闭左侧栏「链式代理」开关并保存，原有出口列表会保留，流量立即恢复走原订阅。
@@ -154,7 +168,7 @@ xattr -cr LastHop.app
 
 欢迎通过 [Issues](https://github.com/paperlc/LastHop/issues) 反馈问题、提出建议或提交 Pull Request。
 
-- **本地构建轻量版**：需 Go 1.24+ 与 Node.js 24+，运行 `npm --prefix panel/ui ci && npm --prefix panel/ui run build`、`go test ./...` 及 `go build -trimpath -o lasthop-panel ./panel`。
+- **本地构建轻量版**：需 Go 1.24+ 与 Node.js 24+，运行 `npm --prefix panel/ui ci && npm --prefix panel/ui run build`、`go test ./...` 及 `go build -trimpath -o lasthop-panel ./panel`（默认启用 cgo 编译系统 WebView 窗口；Linux 构建只需 gcc 与 libdl，GTK/WebKitGTK 在运行时动态加载；`CGO_ENABLED=0` 构建自动回退浏览器模式）。
 - **完整构建流程、重编译版环境与协作规范**：请参阅 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [CHANGELOG.md](CHANGELOG.md)。
 
 ---

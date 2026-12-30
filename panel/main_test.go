@@ -10,7 +10,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestPanelHandler(t *testing.T) {
@@ -21,7 +20,8 @@ func TestPanelHandler(t *testing.T) {
 		t.Fatal(err)
 	}
 	const host, key = "127.0.0.1:9999", "secret"
-	h := handler(host, key, script, time.AfterFunc(time.Hour, func() {}))
+	p := &panel{host: host, key: key, script: script}
+	h := p.handler()
 	get := func(target string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "http://"+host+target, nil))
@@ -67,14 +67,33 @@ func TestPanelHandler(t *testing.T) {
 		post("load", key, "http://evil.test", "{}").Code != http.StatusForbidden {
 		t.Fatal("unauthorized request accepted")
 	}
+
+	activated, exited := 0, 0
+	p.activate = func() { activated++ }
+	p.exit = func() { exited++ }
+	activate := post("activate", key, origin, "{}")
+	if activate.Code != http.StatusOK || !strings.Contains(activate.Body.String(), `"focused":false`) || activated != 0 {
+		t.Fatalf("unexpected browser-mode activate reply %s", activate.Body.String())
+	}
+	p.native = true
+	activate = post("activate", key, origin, "{}")
+	if activate.Code != http.StatusOK || !strings.Contains(activate.Body.String(), `"focused":true`) || activated != 1 {
+		t.Fatalf("unexpected window-mode activate reply %s", activate.Body.String())
+	}
+	exit := post("exit", key, origin, "{}")
+	if exit.Code != http.StatusOK || !strings.Contains(exit.Body.String(), `"window":true`) || exited != 1 {
+		t.Fatalf("unexpected exit reply %s", exit.Body.String())
+	}
+
 	load := post("load", key, origin, "{}")
 	var out struct {
 		Mac     bool   `json:"mac"`
+		Window  bool   `json:"window"`
 		Entries []any  `json:"entries"`
 		Error   string `json:"error"`
 	}
 	if load.Code != http.StatusOK || json.Unmarshal(load.Body.Bytes(), &out) != nil ||
-		out.Error != "" || out.Mac != (runtime.GOOS == "darwin") || len(out.Entries) != 0 {
+		out.Error != "" || out.Mac != (runtime.GOOS == "darwin") || !out.Window || len(out.Entries) != 0 {
 		t.Fatalf("unexpected load payload %s", load.Body.String())
 	}
 	saved := post("save", key, origin,
@@ -96,7 +115,7 @@ func TestPanelHandler(t *testing.T) {
 	}
 }
 
-func TestLauncherFlow(t *testing.T) {
+func TestExistingFlow(t *testing.T) {
 	state := filepath.Join(t.TempDir(), "panel.state")
 	const link = "http://127.0.0.1:1/#token"
 	writeState(state, os.Getpid(), link)
@@ -104,35 +123,21 @@ func TestLauncherFlow(t *testing.T) {
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatal("state file must stay private")
 	}
-	if got := appleScriptString(`a"b\c`); got != `"a\"b\\c"` {
-		t.Fatalf("unexpected AppleScript string %s", got)
-	}
 	var opened string
-	var stopped int
-	stub := ui{
-		ask:  func(string, []string, string) string { return "打开配置页" },
-		open: func(target string) { opened = target },
-		stop: func(pid int) { stopped = pid },
-	}
+	stub := ui{open: func(target string) error {
+		opened = target
+		return nil
+	}}
 	running := func(int) bool { return true }
-	if existing(state, false, stub, running) || opened != link {
-		t.Fatal("second launch should reopen the running page")
+	focus := func(pid int, target string) bool { return true }
+	if existing(state, stub, running, focus) || opened != "" {
+		t.Fatal("second launch should focus the running window")
 	}
-	opened, stopped = "", 0
-	if existing(state, true, stub, running) || opened != link {
-		t.Fatal("launcher should offer to reopen the running page")
+	if existing(state, stub, running, func(int, string) bool { return false }) || opened != link {
+		t.Fatal("browser-mode panel should reopen the running page")
 	}
-	stub.ask = func(string, []string, string) string { return "停止面板" }
-	opened, stopped = "", 0
-	if existing(state, true, stub, running) || stopped != os.Getpid() || opened != "" {
-		t.Fatal("launcher should stop the running panel")
-	}
-	stub.ask = func(string, []string, string) string { return "取消" }
-	opened, stopped = "", 0
-	if existing(state, true, stub, running) || opened != "" || stopped != 0 {
-		t.Fatal("cancel should change nothing")
-	}
-	if !existing(state, false, stub, func(int) bool { return false }) {
+	opened = ""
+	if !existing(state, stub, func(int) bool { return false }, focus) {
 		t.Fatal("a stale state file must start a new panel")
 	}
 	if _, err := os.Stat(state); !os.IsNotExist(err) {
@@ -140,5 +145,36 @@ func TestLauncherFlow(t *testing.T) {
 	}
 	if alive(os.Getpid()) || alive(0) {
 		t.Fatal("the current process must not count as another panel")
+	}
+}
+
+func TestFocusRunning(t *testing.T) {
+	var key, origin string
+	focused := true
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/activate" {
+			http.NotFound(w, r)
+			return
+		}
+		key = r.Header.Get("X-Panel")
+		origin = r.Header.Get("Origin")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"focused":` + map[bool]string{true: "true", false: "false"}[focused] + `}`))
+	}))
+	defer srv.Close()
+
+	link := srv.URL + "/#token123"
+	if !focusRunning(os.Getpid(), link) {
+		t.Fatal("window-mode panel should be focused")
+	}
+	if key != "token123" || origin != srv.URL {
+		t.Fatalf("unexpected headers %q %q", key, origin)
+	}
+	focused = false
+	if focusRunning(os.Getpid(), link) {
+		t.Fatal("browser-mode panel cannot be focused")
+	}
+	if focusRunning(os.Getpid(), "not a link") {
+		t.Fatal("invalid link must not be focused")
 	}
 }

@@ -34,17 +34,24 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/lasthop-panel"
 cp "$script_dir/Info.plist" "$app/Contents/Info.plist"
+cp "$script_dir/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 
 for notice in \
   "$repo_root/LICENSE" \
   "$repo_root/THIRD_PARTY_NOTICES.md" \
-  "$repo_root/licenses/LICENSE-element-plus" \
   "$parent_dir/LICENSE" \
-  "$parent_dir/THIRD_PARTY_NOTICES.md" \
-  "$parent_dir/LICENSE-element-plus"; do
+  "$parent_dir/THIRD_PARTY_NOTICES.md"; do
   if [ -f "$notice" ]; then
     cp "$notice" "$app/Contents/Resources/"
   fi
+done
+
+for name in LICENSE-element-plus LICENSE-webview2 LICENSE-go-winloader LICENSE-webview2-sdk LICENSE-x-sys; do
+  for notice in "$repo_root/licenses/$name" "$parent_dir/$name"; do
+    if [ -f "$notice" ]; then
+      cp "$notice" "$app/Contents/Resources/"
+    fi
+  done
 done
 
 chmod 755 "$app/Contents/MacOS/lasthop-panel"

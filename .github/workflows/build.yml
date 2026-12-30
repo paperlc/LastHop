@@ -37,10 +37,10 @@ jobs:
           for arch in arm64 amd64; do
             dir="pkg/LastHop-Panel-macos-$arch"
             mkdir -p "$dir"
-            CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath -ldflags "-s -w" -o "$dir/lasthop-panel" ./panel
+            CGO_ENABLED=1 GOOS=darwin GOARCH=$arch go build -trimpath -ldflags "-s -w" -o "$dir/lasthop-panel" ./panel
             sh panel/launcher/macos.sh "$dir/lasthop-panel" "$dir"
             codesign --verify --deep --strict "$dir/LastHop.app"
-            cp README.md LICENSE THIRD_PARTY_NOTICES.md licenses/LICENSE-element-plus "$dir/"
+            cp README.md LICENSE THIRD_PARTY_NOTICES.md licenses/* "$dir/"
             ditto --norsrc -c -k --keepParent "$dir" "dist/LastHop-Panel-macos-$arch.zip"
           done
       - uses: actions/upload-artifact@v4
@@ -84,12 +84,14 @@ jobs:
             mkdir -p "$dir"
             name=lasthop-panel
             flags="-s -w"
+            cgo=1
             if [[ "$os" == windows ]]; then
               name=lasthop-panel.exe
               flags="-s -w -H=windowsgui"
+              cgo=0
             fi
-            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "$flags" -o "$dir/$name" ./panel
-            cp README.md LICENSE THIRD_PARTY_NOTICES.md licenses/LICENSE-element-plus "$dir/"
+            CGO_ENABLED=$cgo GOOS=$os GOARCH=$arch go build -trimpath -ldflags "$flags" -o "$dir/$name" ./panel
+            cp README.md LICENSE THIRD_PARTY_NOTICES.md licenses/* "$dir/"
             (cd pkg && zip -qr "../dist/LastHop-Panel-$os-$arch.zip" "LastHop-Panel-$os-$arch")
           done
       - uses: actions/upload-artifact@v4
@@ -132,15 +134,15 @@ jobs:
 
           ### 推荐下载：轻量版 LastHop Panel（不改动官方客户端）
 
-          解压即用，配合官方 Clash Verge Rev 使用，离线内嵌界面，仅监听 \`127.0.0.1\` 并校验随机令牌：
+          解压即用，配合官方 Clash Verge Rev 使用，默认以系统 WebView 打开独立应用窗口（关闭窗口即退出，再次双击重新打开），离线内嵌界面，仅监听 \`127.0.0.1\` 并校验随机令牌；传 \`--browser\` 可回退默认浏览器：
 
           | 平台 / 架构 | 安装包 | 说明 |
           | --- | --- | --- |
-          | **macOS Apple Silicon (M1–M4)** | [LastHop-Panel-macos-arm64.zip](${base}/LastHop-Panel-macos-arm64.zip) | 内含开箱即用的 \`LastHop.app\`（双击即可打开）与 \`lasthop-panel\` |
-          | **macOS Intel (x64)** | [LastHop-Panel-macos-amd64.zip](${base}/LastHop-Panel-macos-amd64.zip) | 内含开箱即用的 \`LastHop.app\`（双击即可打开）与 \`lasthop-panel\` |
-          | **Windows 64 位 (x64)** | [LastHop-Panel-windows-amd64.zip](${base}/LastHop-Panel-windows-amd64.zip) | 双击 \`lasthop-panel.exe\` 直接打开浏览器配置页（无控制台黑框） |
-          | **Windows ARM64** | [LastHop-Panel-windows-arm64.zip](${base}/LastHop-Panel-windows-arm64.zip) | 双击 \`lasthop-panel.exe\` 直接打开浏览器配置页 |
-          | **Linux 64 位 (x64)** | [LastHop-Panel-linux-amd64.zip](${base}/LastHop-Panel-linux-amd64.zip) | 终端运行 \`./lasthop-panel\` |
+          | **macOS Apple Silicon (M1–M4)** | [LastHop-Panel-macos-arm64.zip](${base}/LastHop-Panel-macos-arm64.zip) | 内含开箱即用的 \`LastHop.app\`，双击弹出独立应用窗口 |
+          | **macOS Intel (x64)** | [LastHop-Panel-macos-amd64.zip](${base}/LastHop-Panel-macos-amd64.zip) | 内含开箱即用的 \`LastHop.app\`，双击弹出独立应用窗口 |
+          | **Windows 64 位 (x64)** | [LastHop-Panel-windows-amd64.zip](${base}/LastHop-Panel-windows-amd64.zip) | 双击 \`lasthop-panel.exe\` 弹出独立窗口（系统 WebView2，无控制台黑框） |
+          | **Windows ARM64** | [LastHop-Panel-windows-arm64.zip](${base}/LastHop-Panel-windows-arm64.zip) | 双击 \`lasthop-panel.exe\` 弹出独立窗口（系统 WebView2） |
+          | **Linux 64 位 (x64)** | [LastHop-Panel-linux-amd64.zip](${base}/LastHop-Panel-linux-amd64.zip) | 终端运行 \`./lasthop-panel\` 弹出独立窗口（需 GTK3 + WebKitGTK，缺失时回退浏览器） |
 
           ---
 
