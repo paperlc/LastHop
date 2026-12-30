@@ -44,7 +44,7 @@ for(const d of readdirSync(locales,{withFileTypes:true})){
 const owned = [
   ['exit.tsx',page('exit.tsx')],
   ['exit-view.ts',join(target,'src/services/exit-view.ts')],
-  ['../chain.js',page('exit-chain.js')],
+  ['../core/chain.js',page('exit-chain.js')],
 ]
 for(const [file,path] of owned) {
   const data = read(join(here,file),'utf8')

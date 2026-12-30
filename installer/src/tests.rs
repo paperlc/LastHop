@@ -25,7 +25,7 @@ fn round_trip_and_protect_changes() -> Result<()> {
         &profile,
         format!(
             "{original}\n// ChainPanel v1 begin\nconst chainSettings = {{\"host\":\"example.test\",\"on\":true,\"separator\":1}};\n{}\n// ChainPanel v1 end\n",
-            include_str!("../../chain.js")
+            include_str!("../../core/chain.js")
         ),
     )?;
     remove(&app, &profile)?;

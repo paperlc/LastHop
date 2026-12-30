@@ -11,7 +11,7 @@ pub fn clean(source: &str) -> Result<&str> {
         .strip_prefix("\nconst chainSettings = ")
         .and_then(|v| v.split_once(";\n"))
         .context("无法识别出口配置")?;
-    let expected = include_str!("../../chain.js").replace("\r\n", "\n");
+    let expected = include_str!("../../core/chain.js").replace("\r\n", "\n");
     ensure!(
         !base.contains("ChainPanel v1")
             && code.trim_end() == format!("{}\n\n// ChainPanel v1 end", expected.trim_end()),
@@ -34,7 +34,7 @@ fn preserve_original_and_reject_edits() {
     for base in ["function main(){}", "\u{feff}function main(){}\r\n   \r\n"] {
         let block = format!(
             "// ChainPanel v1 begin\nconst chainSettings = {{\"host\":\"example.test\",\"on\":true,\"separator\":1}};\n{}\n// ChainPanel v1 end\n",
-            include_str!("../../chain.js")
+            include_str!("../../core/chain.js")
         );
         let full = format!("{base}\n{block}");
         assert_eq!(clean(&full).unwrap(), base);

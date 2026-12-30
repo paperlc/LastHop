@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞私密报告 (Security Policy)
+    url: https://github.com/paperlc/change_your_exit_node/blob/main/SECURITY.md
+    about: 涉及令牌绕过、路径遍历或安装器安全问题请勿公开发布，先查看安全策略

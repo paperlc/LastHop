@@ -8,4 +8,9 @@ Script.js
 .DS_Store
 /dist/
 node_modules/
+/chainpanel
 /installer/target/
+/TODO.local.md
+/.workbuddy/
+/panel/ui/node_modules/
+/panel/ui/dist/

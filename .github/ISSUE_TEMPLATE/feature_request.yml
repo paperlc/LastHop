@@ -1,0 +1,19 @@
+name: 功能建议或上游适配 · Feature / Compatibility
+description: 提出新功能建议，或反馈 Clash Verge Rev 上游版本兼容性
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 目标与场景
+      description: 希望解决什么问题？涉及轻量版、重编译版还是两者共用部分？
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: 验收标准与兼容性/回退考虑
+      description: 涉及哪些分流规则、策略组、安装/卸载或升级场景？
+    validations:
+      required: true

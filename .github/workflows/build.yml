@@ -46,7 +46,7 @@ jobs:
       - name: Install Rust
         run: rustup toolchain install 1.100.1 --profile minimal --target ${{ matrix.target }}
       - run: rustup override set 1.100.1
-      - run: node --test ../plugin/chain.test.mjs ../plugin/verge/view.test.mjs ../plugin/verge/install.test.mjs
+      - run: node --test ../plugin/core/chain.test.mjs ../plugin/verge/view.test.mjs ../plugin/verge/install.test.mjs
         env:
           VERGE_SOURCE: ${{ github.workspace }}/upstream
       - run: node ../plugin/verge/install.mjs .
@@ -59,7 +59,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir ../Exit-Setup
-          cp LICENSE ../plugin/README.md ../Exit-Setup/
+          cp LICENSE ../Exit-Setup/LICENSE-Clash-Verge-Rev
+          cp ../plugin/LICENSE ../Exit-Setup/LICENSE
+          cp ../plugin/THIRD_PARTY_NOTICES.md ../plugin/README.md ../Exit-Setup/
           root=target/${{ matrix.target }}/release
           if [[ "$RUNNER_OS" == macOS ]]; then
             app="$root/bundle/macos/Clash Verge.app"
@@ -89,9 +91,60 @@ jobs:
           path: Exit-${{ matrix.target }}.zip
           if-no-files-found: error
 
+  panel:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: plugin
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: plugin
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: plugin/go.mod
+          cache: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci
+        working-directory: plugin/panel/ui
+      - run: npm run build
+        working-directory: plugin/panel/ui
+      - run: go test ./...
+      - run: node --test core/chain.test.mjs verge/view.test.mjs
+      - name: Build standalone panel
+        run: |
+          set -euo pipefail
+          mkdir -p dist pkg
+          for target in darwin/arm64 darwin/amd64 windows/amd64 linux/amd64; do
+            os=${target%/*}
+            arch=${target#*/}
+            dir="pkg/ChainPanel-$os-$arch"
+            mkdir -p "$dir"
+            name=chainpanel
+            flags="-s -w"
+            if [[ "$os" == windows ]]; then
+              name=chainpanel.exe
+              flags="-s -w -H=windowsgui"
+            fi
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "$flags" -o "$dir/$name" ./panel
+            cp LICENSE THIRD_PARTY_NOTICES.md licenses/LICENSE-element-plus "$dir/"
+            if [[ "$os" == darwin ]]; then
+              cp -r panel/launcher "$dir/"
+            fi
+            (cd pkg && zip -qr "../dist/ChainPanel-$os-$arch.zip" "ChainPanel-$os-$arch")
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChainPanel
+          path: plugin/dist/ChainPanel-*.zip
+          if-no-files-found: error
+
   draft:
     if: github.event_name == 'push'
-    needs: package
+    needs: [package, panel]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -119,4 +172,4 @@ jobs:
           git -C upstream archive --prefix=upstream/ HEAD | gzip > assets/upstream.tar.gz
           (cd assets && sha256sum *.zip *.tar.gz > SHA256SUMS)
           gh release create "$GITHUB_REF_NAME" assets/* --draft --prerelease --verify-tag \
-            --title "Exit $GITHUB_REF_NAME" --notes "Unofficial Verge 2.6.0 test build. No developer signing or notarization. See README for installation, removal, source and limitations."
+            --title "Exit $GITHUB_REF_NAME" --notes "Unofficial test build. Exit-<target>.zip is the sidebar edition for Verge 2.6.0: it replaces the official app, has no developer signing or notarization, and can be removed with its installer. ChainPanel-<os>-<arch>.zip is the lightweight edition: a standalone local panel that works with the official client unchanged. Both share core/chain.js and the same Script.js block. Install the official client first, use one edition at a time, and check SHA256SUMS. See README for installation, removal, source and limitations."

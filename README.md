@@ -1,47 +1,159 @@
-# Clash Verge Exit · 出口插件
+# Clash Verge Exit
 
-在 Clash Verge Rev 的「代理」和「订阅」之间增加「出口」页面。你在「代理」中选线路，在「出口」中固定最终 IP。换前置节点、换订阅或自动测速时，无需重新填写出口。
+[![License: MIT](https://img.shields.io/badge/License-MIT-0d9488.svg)](LICENSE)
+[![Clash Verge Rev](https://img.shields.io/badge/Clash%20Verge%20Rev-v2.6.0-blue.svg)](https://github.com/clash-verge-rev/clash-verge-rev)
+[![CI](https://github.com/paperlc/change_your_exit_node/actions/workflows/ci.yml/badge.svg)](https://github.com/paperlc/change_your_exit_node/actions/workflows/ci.yml)
 
-| 流量 | 关闭出口 | 开启出口 |
+在 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev) 中自由选择前置线路，同时将最终出站固定到指定的静态出口 IP（SOCKS5 / HTTP / HTTPS）。切换节点、使用自动测速组或更新订阅时，无需重新配置出口，原有分流规则完整保留。
+
+| 流量类型 | 关闭链式出口 | 开启链式出口 |
 | --- | --- | --- |
-| 直连、拒绝 | 沿用原规则 | 沿用原规则 |
-| 手动选节点 A | A → 目标 | A → 静态出口 → 目标 |
-| 自动选节点 B | B → 目标 | B → 静态出口 → 目标 |
+| 直连 (`DIRECT`) / 拒绝 (`REJECT`) | 沿用原规则 | 沿用原规则 |
+| 手动选择节点 A | `A → 目标` | `A → 静态出口 → 目标` |
+| 自动测速组选中节点 B | `B → 目标` | `B → 静态出口 → 目标` |
 
-## 使用
+---
 
-这是 **Clash Verge Rev 2.6.0** 的非官方插件。侧栏编译在客户端内，安装器保留原件，将预编译集成版安装到同一路径。日常只开原来的 Clash Verge 图标，侧栏常驻，开关沿用上次的选择。无需 Rust、Node、浏览器或额外服务。
+## 目录
 
-## 安装和卸载（测试版）
+- [版本对比](#版本对比)
+- [快速开始：轻量版 ChainPanel（推荐）](#快速开始轻量版-chainpanel推荐)
+- [快速开始：重编译版侧栏集成（测试版）](#快速开始重编译版侧栏集成测试版)
+- [仓库目录结构](#仓库目录结构)
+- [开发者指南](#开发者指南)
+- [限制与安全隐私](#限制与安全隐私)
+- [参与贡献](#参与贡献)
+- [许可证与致谢](#许可证与致谢)
 
-仅针对标准路径、单用户环境。macOS Apple Silicon 需要官方签名的 `/Applications/Clash Verge.app`。Windows x64 实验支持 `%ProgramFiles%\Clash Verge\clash-verge.exe`，只替换主程序，需要同一用户的写权限和匹配的原版资源，尚未实机验证。便携版、自定义数据目录、多人共用安装和其他版本暂不支持。
+---
 
-1. 先运行过一次官方版。备份重要配置，完全退出所有 Clash Verge 客户端，解压整个安装包。测试包没有开发者签名或公证，系统可能阻止运行。
-2. 打开 `exit-setup`（Windows 为 `exit-setup.exe`），核对路径后输入 `INSTALL`。请保留安装包。安装器检查版本和内置的载荷摘要，在应用旁的 `.clash-verge-exit` 保留原件与摘要。不要移动该目录。
-3. 照常打开 Clash Verge。未设置过出口时默认关闭。若之前装过独立测试版，请保持它退出，避免同时打开两个客户端。
-4. 卸载时完全退出客户端，再次打开同一个安装器，输入 `REMOVE`。这会永久移除当前用户标准全局脚本中的插件区块及出口列表，恢复原应用并移除备份目录。重新打开官方版确认分流。仅需临时停用时请使用侧栏开关。
+## 版本对比
 
-卸载保护用户脚本、订阅和其他设置，不会清理 Clash 自建的历史备份、日志、生成缓存或其他用户的配置。旧版编辑器已整理的末尾空白无法找回。应用、原件或插件区块遭到修改时会停止操作。若安装中途断电，保留备份目录，核对 sha256 文件第一行对应的 original，确认后再恢复到原路径。不要直接删除备份目录。
+本仓库同时提供两种形态，**共用 `core/chain.js` 以及 `profiles/Script.js` 中的同一段配置区块**，功能完全一致，可互换使用（同一时间请只用一种界面保存配置）：
 
-## 配置出口
+| 版本 | 配置入口 | 是否改动官方客户端 | 支持平台 | Releases 产物 |
+| --- | --- | --- | --- | --- |
+| **轻量版 · ChainPanel**（推荐） | 独立本机网页面板（单二进制，完全离线） | **否**，配合官方 Clash Verge Rev 使用 | macOS / Windows / Linux | `ChainPanel-<os>-<arch>.zip` |
+| **重编译版 · Verge 侧栏** | 客户端侧栏内置「出口」页面 | **是**，通过可逆安装器替换并保留原件 | macOS arm64 / Windows x64（实验） | `Exit-<target>.zip` |
 
-1. 备份 Clash Verge 配置并完全退出已有客户端。集成版沿用原应用的数据目录，请勿同时运行两个版本。
-2. 打开集成版，在侧边栏选择「出口」→「添加出口」。可整行粘贴 `地址:端口:账号:密码`，也可逐项输入。核对 SOCKS5、HTTP 或 HTTPS 协议后保存。
-3. 单击列表里的出口启用。回到「代理」，手动选节点或选择自动测速组。使用规则模式可保留原分流，切换后用新连接验证出口。
-4. 关闭「链式代理」即可恢复原路径，列表会保留。删除最后一个出口会移除全局脚本中的插件配置。换回原版前先关闭开关，避免已安装的脚本继续工作。
+> 优先从 [GitHub Releases](https://github.com/paperlc/change_your_exit_node/releases) 下载并核对 `SHA256SUMS`。也可以 Fork 后在 **Actions → Build Clash Verge with Exit → Run workflow** 手动触发构建。
 
-## 获取客户端
+---
 
-优先从 [Releases](https://github.com/paperlc/change_your_exit_node/releases) 获取匹配版本并核对 SHA256SUMS。没有发布时可 Fork 后在 **Actions → Build Clash Verge with Exit → Run workflow** 构建，下载并解压 Artifacts。打包任务以 Verge 提交 `a5f58a7f5a95eb59cba5e6b7bbe3bb858185c8fd` 为基线。推送版本标签可生成待审查的预发布草稿。
+## 快速开始：轻量版 ChainPanel（推荐）
 
-默认分支上的每周任务检查上游稳定版，版本不同时提醒维护者。客户端仍有官方更新入口，直接升级会覆盖插件并触发卸载保护。请先卸载插件，再升级原版，等待与新版匹配的安装包。插件没有静默更新功能。
+不改动官方客户端，无需 Verge 源码或 Rust 环境。单个可执行文件内嵌 Vue 3 + Element Plus 离线界面，不访问任何远程静态资源。
 
-## 给开发者
+1. 先正常运行过一次官方 Clash Verge Rev 并加载订阅，确认存在 `profiles/Script.js`。
+2. 从 Releases 下载对应平台的 `ChainPanel-<os>-<arch>.zip` 并解压，双击 `chainpanel`（Windows 为 `chainpanel.exe`，无控制台黑框）。
+3. 浏览器会自动打开仅监听 `127.0.0.1`、带随机令牌的本地配置页（空闲 30 分钟后自动退出；终端也会打印访问链接）。
+4. 在「静态出口」中点击「添加」，手动填写或使用「整行导入」（支持 `地址:端口:账号:密码`），核对 `SOCKS5 / HTTP / HTTPS` 协议后点击「保存配置」。
+   - macOS 可勾选「保存后重启 Clash」自动生效；
+   - Windows / Linux 请在客户端重新加载订阅或重启 Clash Verge。
+5. 回到 Clash Verge「代理」页选择任意节点或自动测速组（规则模式可保留原分流），在左侧栏点击「检测」经本机 `mixed-port` 验证实际出口 IP。
+6. 关闭「链式代理」开关会保留已存出口列表；在「规则与维护 → 移除配置」可彻底清除插件脚本区块并恢复原脚本。保存前会自动生成同目录备份 `Script.js.chain-backup`。
 
-安装 Git、Node.js 24、pnpm 12.29.0、Rust 1.100.1 以及 Tauri 所需的平台构建工具。在本项目根目录执行以下命令。
+### macOS 图形启动器（`ChainPanel.app`）
 
 ```sh
+sh panel/launcher/macos.sh
+```
+
+在仓库根目录执行后会在 `dist/` 生成带 ad-hoc 签名的 `ChainPanel.app`（从 Release 解压目录运行 `sh launcher/macos.sh` 亦可生成）：
+
+- 未运行时双击弹出「启动 ChainPanel 面板？」系统对话框，确认后自动打开配置页；
+- 已运行时双击弹出操作菜单，支持「打开配置页」或「停止面板」，不会重复启动第二个实例。
+
+运行状态文件位于 `~/Library/Application Support/chainpanel/panel.state`（权限 `0600`，仅含 PID 与本机链接，退出或收到终止信号时自动删除）。
+
+---
+
+## 快速开始：重编译版侧栏集成（测试版）
+
+在 Clash Verge Rev 侧栏「代理」和「订阅」之间增加原生「出口」页面。安装器在替换前自动备份原应用并记录 SHA-256 摘要，卸载时按摘要完整还原。
+
+> 当前仅支持单用户标准路径：macOS Apple Silicon 官方签名的 `/Applications/Clash Verge.app`，以及 Windows x64 实验支持的 `%ProgramFiles%\Clash Verge\clash-verge.exe`（尚未实机验证）。便携版、自定义数据目录和多人共用安装暂不支持。
+
+1. **前置准备**：先运行过官方版并备份重要配置；完全退出所有 Clash Verge 进程后解压 `Exit-<target>.zip`（测试包无开发者签名/公证，系统可能拦截运行）。
+2. **安装**：运行 `exit-setup`（Windows 为 `exit-setup.exe`），核对路径后输入 `INSTALL`。请保留安装包，**不要移动应用旁的 `.clash-verge-exit` 备份目录**。
+3. **配置**：照常启动 Clash Verge，在侧栏「出口」添加并启用静态出口，随后回到「代理」选择前置线路。
+4. **卸载与升级**：完全退出客户端，再次运行安装器并输入 `REMOVE`，即可永久清除插件脚本区块、恢复官方原版并清理备份目录。**升级官方 Clash Verge 前请务必先卸载插件**，避免触发完整性保护。
+
+---
+
+## 仓库目录结构
+
+```text
+.
+├── core/                       # 两版共享的核心链式代理注入脚本
+│   ├── chain.js                # 改写 proxies（前置节点 + dialer-proxy），保留分流与策略组
+│   ├── chain.test.mjs          # Node.js 单元测试
+│   └── embed.go                # 供 Go 模块编译期嵌入 chain.js
+├── panel/                      # 轻量版：ChainPanel
+│   ├── main.go                 # 本地 HTTP 服务、令牌校验、CSP、单实例与重启逻辑
+│   ├── config.go               # Script.js 区块解析、校验、备份与原子写入
+│   ├── main_test.go            # HTTP 接口、安全头与启动器测试
+│   ├── config_test.go          # 出口列表与开关状态测试
+│   ├── ui/                     # Vue 3 + TypeScript + Vite + Element Plus 离线前端
+│   └── launcher/               # macOS ChainPanel.app 组装脚本与 Info.plist
+├── verge/                      # 重编译版：Clash Verge Rev 侧栏集成
+│   ├── exit.tsx                # 侧栏「出口」页面组件
+│   ├── exit-view.ts            # 节点列表视图适配（还原原协议显示、保留端到端延迟）
+│   ├── install.mjs             # 上游源码幂等补丁 / 移除脚本
+│   ├── bundle.json             # Tauri 打包配置覆盖
+│   └── *.test.mjs              # 补丁与视图单元测试
+├── installer/                  # 重编译版：Rust 可逆安装 / 卸载器 (exit-setup)
+│   ├── Cargo.toml
+│   └── src/
+├── licenses/                   # 第三方完整许可文本（如 Element Plus）
+├── .github/                    # CI、Release 构建、上游版本监测及 Issue / PR 模板
+├── go.mod                      # Go 根模块定义
+├── LICENSE                     # MIT 开源许可证
+├── THIRD_PARTY_NOTICES.md      # 第三方开源组件声明
+├── CONTRIBUTING.md             # 贡献指南
+├── SECURITY.md                 # 安全模型与漏洞报告策略
+└── AGENTS.md                   # 维护者与 AI 协作约定
+```
+
+---
+
+## 开发者指南
+
+### 构建与测试轻量版（ChainPanel）
+
+环境要求：Go 1.24+、Node.js 24+。
+
+```sh
+# 安装并构建离线前端（产物输出至 panel/ui/dist，不提交）
+npm --prefix panel/ui ci
+npm --prefix panel/ui run build
+
+# 运行 Go 与核心脚本测试
+go vet ./...
+go test ./...
+node --test core/chain.test.mjs verge/view.test.mjs
+
+# 编译当前平台二进制
+go build -trimpath -o chainpanel ./panel
+
+# 仅 macOS：组装 dist/ChainPanel.app 图形启动器
+sh panel/launcher/macos.sh
+```
+
+Windows 隐藏控制台窗口构建命令：
+
+```sh
+go build -trimpath -ldflags="-s -w -H=windowsgui" -o chainpanel.exe ./panel
+```
+
+### 构建与测试重编译版（Clash Verge 侧栏 + Rust 安装器）
+
+基线固定为 Clash Verge Rev `v2.6.0`（提交 `a5f58a7f5a95eb59cba5e6b7bbe3bb858185c8fd`）。需安装 Git、Node.js 24、pnpm 12.29.0、Rust 1.100.1 及 Tauri 平台构建依赖：
+
+```sh
+# 在独立目录克隆上游源码（切勿放进本仓库）
 git clone --branch v2.6.0 --depth 1 https://github.com/clash-verge-rev/clash-verge-rev.git ../verge
+
 plugin_dir="$PWD"
 node verge/install.mjs ../verge
 cd ../verge
@@ -51,20 +163,36 @@ pnpm run prebuild
 pnpm exec tauri build --config "$plugin_dir/verge/bundle.json"
 ```
 
-多次运行安装命令不会重复注册导航项。卸载源码扩展时，从插件仓库运行 `node verge/install.mjs ../verge --remove`，再到上游目录运行 `pnpm run i18n:types` 并重新编译。已修改的插件文件会触发保护检查。
+卸载上游源码补丁可运行 `node verge/install.mjs ../verge --remove`。完整本地测试命令：
 
 ```sh
-VERGE_SOURCE=../verge node --test chain.test.mjs verge/*.test.mjs
+VERGE_SOURCE=../verge node --test core/chain.test.mjs verge/*.test.mjs
 cargo test --locked --manifest-path installer/Cargo.toml
 cargo clippy --locked --manifest-path installer/Cargo.toml --all-targets -- -D warnings
 ```
 
-完整预编译包步骤见 [.github/workflows/build.yml](.github/workflows/build.yml)。构建安装器时必须将 payload.bin 的 SHA256 十六进制值传给环境变量 EXIT_PAYLOAD_SHA256。macOS 本机另可设置 EXIT_TEST_PAYLOAD 为载荷绝对路径并在 cargo test 后追加 `-- --include-ignored`，使用官方版副本检查安装与恢复。协作流程见 [AGENTS.md](AGENTS.md)。
+构建 `exit-setup` 发布包时需将 `payload.bin` 的 SHA-256 十六进制值传入环境变量 `EXIT_PAYLOAD_SHA256`。完整双平台流水线见 [.github/workflows/build.yml](.github/workflows/build.yml)。
 
-## 限制和隐私
+---
 
-- 目前支持显式节点列表与 TCP。动态 proxy-providers、include-all、UDP 和已有复杂代理链不在验证范围内。配置不兼容时，客户端可能跳过脚本或保留旧配置，请检查日志和实际出口。
-- `chain.js` 在用户原有脚本之后执行。原节点成为带内部前缀的前置节点，出口继承原名并使用 dialer-proxy 连接该前置。规则和分组引用保持不变。客户端显示原线路协议，延迟来自完整链路。自动测速可能触及出口并发限制。
-- 手动使用控制器选择内部节点、绕开 Clash 的应用及原有连接都可能绕过出口。本插件不提供强制防泄漏保证。
-- 凭据以明文保存在本机全局脚本、生成配置和可能的备份中。不要公开这些文件。普通 HTTP 和 SOCKS5 本身不提供到出口的 TLS 加密。
-- 更新回官方客户端后，自定义页面会消失。重新分发集成版时请遵守上游许可证并提供对应源码。
+## 限制与安全隐私
+
+- **协议与节点范围**：当前仅验证显式节点列表与 TCP。动态 `proxy-providers`、`include-all`、UDP 以及已存在的复杂代理链不在支持范围内。
+- **本机隔离与离线 CSP**：ChainPanel 仅监听 `127.0.0.1`，要求每次启动生成的随机令牌并校验 `Host` / `Origin`，响应头启用严格 CSP（`script-src 'self'; style-src 'self'`），前端资源全部内嵌，无任何外链请求。
+- **明文凭据提醒**：静态出口账号密码以明文存储在本地 `Script.js`、生成配置与 `Script.js.chain-backup` 中，请勿公开分享；普通 HTTP / SOCKS5 协议本身不提供到出口节点的 TLS 加密。
+- **无强制防泄漏保证**：手动选择内部前置节点、绕过 Clash 的进程或既有连接可能不经过静态出口。
+
+详细安全模型与漏洞反馈方式请参阅 [SECURITY.md](SECURITY.md)。
+
+---
+
+## 参与贡献
+
+欢迎提交 Issue 或 Pull Request！请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 了解分支规范、测试清单与提交红线。
+
+---
+
+## 许可证与致谢
+
+- 本插件仓库源码采用 [MIT License](LICENSE) 开源。
+- 第三方依赖许可及重编译版所涉上游 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev)（GNU GPL v3.0）的再分发合规说明详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
