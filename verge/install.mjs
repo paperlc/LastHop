@@ -13,13 +13,16 @@ const page = name => join(target,'src/pages',name)
 const tx = new Map()
 function insert(path, anchor, text) {
   const src = tx.get(path) ?? read(path, 'utf8')
+  const eol = src.includes('\r\n') ? '\r\n' : '\n'
+  const matchAnchor = anchor.replace(/\n/g, eol)
+  const matchText = text.replace(/\n/g, eol)
   if(remove) {
-    if(src.includes(text)) tx.set(path,src.replace(text,''))
+    if(src.includes(matchText)) tx.set(path,src.replace(matchText,''))
     return
   }
-  if(src.includes(text)) return
-  if(src.split(anchor).length !== 2) throw Error('不兼容的文件 '+path)
-  tx.set(path,src.replace(anchor, text+anchor))
+  if(src.includes(matchText)) return
+  if(src.split(matchAnchor).length !== 2) throw Error('不兼容的文件 '+path)
+  tx.set(path,src.replace(matchAnchor, matchText+matchAnchor))
 }
 const nav = page('_navigation.tsx')
 const cmds = join(target,'src/services/cmds.ts')

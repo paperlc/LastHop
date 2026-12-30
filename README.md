@@ -36,8 +36,8 @@ LastHop 同时提供两种形态，**共用 `core/chain.js` 以及 `profiles/Scr
 
 | 版本 | 配置入口 | 是否改动官方客户端 | 支持平台 | Releases 产物 |
 | --- | --- | --- | --- | --- |
-| **轻量版 · LastHop Panel**（推荐） | 独立本机网页面板（单二进制，完全离线） | **否**，配合官方 Clash Verge Rev 使用 | macOS / Windows / Linux | `LastHop-Panel-<os>-<arch>.zip` |
-| **重编译版 · LastHop for Clash Verge** | 客户端侧栏内置「出口」页面 | **是**，通过可逆安装器替换并保留原件 | macOS arm64 / Windows x64（实验） | `LastHop-Verge-<target>.zip` |
+| **轻量版 · LastHop Panel**（推荐） | 独立本机网页面板（单二进制，完全离线） | **否**，配合官方 Clash Verge Rev 使用 | macOS / Windows / Linux | `LastHop-Panel-<os>-<arch>.zip`（macOS 内含 `LastHop.app`） |
+| **重编译版 · LastHop for Clash Verge** | 客户端侧栏内置「出口」页面 | **是**，通过可逆安装器替换并保留原件 | macOS arm64 / Windows x64（实验） | `LastHop-Verge-<os>-<arch>.zip` |
 
 > 优先从 [GitHub Releases](https://github.com/paperlc/change_your_exit_node/releases) 下载并核对 `SHA256SUMS`。也可以 Fork 后在 **Actions → Build LastHop Release → Run workflow** 手动触发构建。
 
@@ -48,7 +48,10 @@ LastHop 同时提供两种形态，**共用 `core/chain.js` 以及 `profiles/Scr
 不改动官方客户端，无需 Verge 源码或 Rust 环境。单个可执行文件内嵌 Vue 3 + Element Plus 离线界面，不访问任何远程静态资源。
 
 1. 先正常运行过一次官方 Clash Verge Rev 并加载订阅，确认存在 `profiles/Script.js`。
-2. 从 Releases 下载对应平台的 `LastHop-Panel-<os>-<arch>.zip` 并解压，双击 `lasthop-panel`（Windows 为 `lasthop-panel.exe`，无控制台黑框）。
+2. 从 [Releases](https://github.com/paperlc/change_your_exit_node/releases/latest) 下载对应平台的 `LastHop-Panel-<os>-<arch>.zip` 并解压：
+   - **macOS**：直接双击压缩包内的 **`LastHop.app`**（首次打开如遇未公证提示，在终端运行 `xattr -cr LastHop.app` 后重试）；
+   - **Windows**：直接双击 **`lasthop-panel.exe`**（无控制台黑框；如遇 SmartScreen 提示点「更多信息 → 仍要运行」）；
+   - **Linux**：运行 `./lasthop-panel`。
 3. 浏览器会自动打开仅监听 `127.0.0.1`、带随机令牌的本地配置页（空闲 30 分钟后自动退出；终端也会打印访问链接）。
 4. 在「静态出口」中点击「添加」，手动填写或使用「整行导入」（支持 `地址:端口:账号:密码`），核对 `SOCKS5 / HTTP / HTTPS` 协议后点击「保存配置」。
    - macOS 可勾选「保存后重启 Clash」自动生效；
@@ -58,11 +61,13 @@ LastHop 同时提供两种形态，**共用 `core/chain.js` 以及 `profiles/Scr
 
 ### macOS 图形启动器（`LastHop.app`）
 
+Release 压缩包 `LastHop-Panel-macos-*.zip` 已直接附带预组装且 ad-hoc 签名的 **`LastHop.app`**。如需从源码自行组装，在仓库根目录执行：
+
 ```sh
 sh panel/launcher/macos.sh
 ```
 
-在仓库根目录执行后会在 `dist/` 生成带 ad-hoc 签名的 `LastHop.app`（从 Release 解压目录运行 `sh launcher/macos.sh` 亦可生成）：
+会在 `dist/` 下生成 `LastHop.app`：
 
 - 未运行时双击弹出「启动 LastHop 面板？」系统对话框，确认后自动打开配置页；
 - 已运行时双击弹出操作菜单，支持「打开配置页」或「停止面板」，不会重复启动第二个实例。

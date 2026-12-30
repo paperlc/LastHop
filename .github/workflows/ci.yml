@@ -29,11 +29,15 @@ jobs:
         run: |
           go vet ./...
           go test -v ./...
-      - name: Test core script and Verge view helpers
-        run: node --test core/chain.test.mjs verge/view.test.mjs
+      - name: Test core script and Verge helpers
+        run: node --test core/chain.test.mjs verge/view.test.mjs verge/install.test.mjs
 
   installer:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
         with:

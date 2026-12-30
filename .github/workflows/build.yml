@@ -14,9 +14,11 @@ jobs:
         include:
           - os: macos-latest
             target: aarch64-apple-darwin
+            asset_arch: macos-arm64
             flags: --bundles app
           - os: windows-latest
             target: x86_64-pc-windows-msvc
+            asset_arch: windows-x64
             flags: --no-bundle
     runs-on: ${{ matrix.os }}
     defaults:
@@ -75,7 +77,7 @@ jobs:
           cargo +1.100.1 test --locked
           export EXIT_PAYLOAD_SHA256=$(node -e "console.log(require('crypto').createHash('sha256').update(require('fs').readFileSync('../../LastHop-Setup/payload.bin')).digest('hex'))")
           cargo +1.100.1 build --locked --release
-          dest=LastHop-Verge-${{ matrix.target }}.zip
+          dest=LastHop-Verge-${{ matrix.asset_arch }}.zip
           if [[ "$RUNNER_OS" == macOS ]]; then
             cp target/release/lasthop-setup ../../LastHop-Setup/
             cd ../..
@@ -87,8 +89,50 @@ jobs:
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: LastHop-Verge-${{ matrix.target }}
-          path: LastHop-Verge-${{ matrix.target }}.zip
+          name: LastHop-Verge-${{ matrix.asset_arch }}
+          path: LastHop-Verge-${{ matrix.asset_arch }}.zip
+          if-no-files-found: error
+
+  panel-macos:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: plugin
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: plugin
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: plugin/go.mod
+          cache: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci
+        working-directory: plugin/panel/ui
+      - run: npm run build
+        working-directory: plugin/panel/ui
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Build macOS LastHop.app archives
+        run: |
+          set -euo pipefail
+          mkdir -p dist pkg
+          for arch in arm64 amd64; do
+            dir="pkg/LastHop-Panel-macos-$arch"
+            mkdir -p "$dir"
+            CGO_ENABLED=0 GOOS=darwin GOARCH=$arch go build -trimpath -ldflags "-s -w" -o "$dir/lasthop-panel" ./panel
+            sh panel/launcher/macos.sh "$dir/lasthop-panel" "$dir"
+            codesign --verify --deep --strict "$dir/LastHop.app"
+            cp README.md LICENSE THIRD_PARTY_NOTICES.md licenses/LICENSE-element-plus "$dir/"
+            ditto --norsrc -c -k --keepParent "$dir" "dist/LastHop-Panel-macos-$arch.zip"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LastHop-Panel-macos
+          path: plugin/dist/LastHop-Panel-macos-*.zip
           if-no-files-found: error
 
   panel:
@@ -114,12 +158,12 @@ jobs:
         working-directory: plugin/panel/ui
       - run: go vet ./...
       - run: go test ./...
-      - run: node --test core/chain.test.mjs verge/view.test.mjs
-      - name: Build standalone panel
+      - run: node --test core/chain.test.mjs verge/view.test.mjs verge/install.test.mjs
+      - name: Build Windows and Linux panel archives
         run: |
           set -euo pipefail
           mkdir -p dist pkg
-          for target in darwin/arm64 darwin/amd64 windows/amd64 linux/amd64; do
+          for target in windows/amd64 windows/arm64 linux/amd64; do
             os=${target%/*}
             arch=${target#*/}
             dir="pkg/LastHop-Panel-$os-$arch"
@@ -131,21 +175,18 @@ jobs:
               flags="-s -w -H=windowsgui"
             fi
             CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags "$flags" -o "$dir/$name" ./panel
-            cp LICENSE THIRD_PARTY_NOTICES.md licenses/LICENSE-element-plus "$dir/"
-            if [[ "$os" == darwin ]]; then
-              cp -r panel/launcher "$dir/"
-            fi
+            cp README.md LICENSE THIRD_PARTY_NOTICES.md licenses/LICENSE-element-plus "$dir/"
             (cd pkg && zip -qr "../dist/LastHop-Panel-$os-$arch.zip" "LastHop-Panel-$os-$arch")
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: LastHop-Panel
+          name: LastHop-Panel-win-linux
           path: plugin/dist/LastHop-Panel-*.zip
           if-no-files-found: error
 
-  draft:
+  release:
     if: github.event_name == 'push'
-    needs: [verge-sidebar, panel]
+    needs: [verge-sidebar, panel-macos, panel]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -165,38 +206,66 @@ jobs:
         with:
           path: assets
           merge-multiple: true
-      - name: Draft release for review
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag="$GITHUB_REF_NAME"
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}"
           git archive --prefix="lasthop-${tag}/" HEAD | gzip > "assets/lasthop-${tag}-source.tar.gz"
           git -C upstream archive --prefix="clash-verge-rev-v2.6.0/" HEAD | gzip > "assets/clash-verge-rev-v2.6.0-source.tar.gz"
           (cd assets && sha256sum *.zip *.tar.gz > SHA256SUMS)
           cat > release-notes.md <<EOF
           ## LastHop ${tag}
 
-          > 预发布草稿（Pre-release Draft）：请在 macOS 与 Windows 实机核对安装、切换与回退后再标为稳定版。
+          在 **Clash Verge Rev** 中自由切换前置节点与自动测速组，同时将最后一跳固定到指定静态出口 IP（SOCKS5 / HTTP / HTTPS），完整保留原有分流规则。
 
-          ### 下载说明
+          ---
 
-          | 版本 | 文件 | 说明 |
+          ### 推荐下载：轻量版 LastHop Panel（不改动官方客户端）
+
+          解压即用，配合官方 Clash Verge Rev 使用，离线内嵌界面，仅监听 \`127.0.0.1\` 并校验随机令牌：
+
+          | 平台 / 架构 | 安装包 | 说明 |
           | --- | --- | --- |
-          | **轻量版 · LastHop Panel（推荐）** | \`LastHop-Panel-<os>-<arch>.zip\` | 独立本机离线面板，**不改动官方 Clash Verge Rev**；macOS 包附带 \`launcher/macos.sh\` 可一键生成 \`LastHop.app\` |
-          | **重编译版 · LastHop for Clash Verge** | \`LastHop-Verge-<target>.zip\` | 基于 Clash Verge Rev \`v2.6.0\`（\`a5f58a7f\`）内置侧栏「出口」页，附带可逆安装/卸载器 \`lasthop-setup\` |
-          | **对应源码与校验和** | \`lasthop-${tag}-source.tar.gz\`、\`clash-verge-rev-v2.6.0-source.tar.gz\`、\`SHA256SUMS\` | 完整源码（遵循 MIT 与上游 GPL-3.0）及全部产物 SHA-256 校验和 |
+          | **macOS Apple Silicon (M1–M4)** | [LastHop-Panel-macos-arm64.zip](${base}/LastHop-Panel-macos-arm64.zip) | 内含开箱即用的 \`LastHop.app\`（双击即可打开）与 \`lasthop-panel\` |
+          | **macOS Intel (x64)** | [LastHop-Panel-macos-amd64.zip](${base}/LastHop-Panel-macos-amd64.zip) | 内含开箱即用的 \`LastHop.app\`（双击即可打开）与 \`lasthop-panel\` |
+          | **Windows 64 位 (x64)** | [LastHop-Panel-windows-amd64.zip](${base}/LastHop-Panel-windows-amd64.zip) | 双击 \`lasthop-panel.exe\` 直接打开浏览器配置页（无控制台黑框） |
+          | **Windows ARM64** | [LastHop-Panel-windows-arm64.zip](${base}/LastHop-Panel-windows-arm64.zip) | 双击 \`lasthop-panel.exe\` 直接打开浏览器配置页 |
+          | **Linux 64 位 (x64)** | [LastHop-Panel-linux-amd64.zip](${base}/LastHop-Panel-linux-amd64.zip) | 终端运行 \`./lasthop-panel\` |
 
-          ### 校验与使用提醒
+          ---
 
-          - **核对校验和**：下载后请运行 \`shasum -a 256 -c SHA256SUMS\`（macOS）或 \`sha256sum -c SHA256SUMS\`（Linux）。
-          - **先装官方版**：两种版本均需先运行一次官方 Clash Verge Rev 加载订阅（确保存在 \`profiles/Script.js\`），同一时间只使用一种界面保存配置。
-          - **签名状态**：测试包未附带商业开发者签名或 Apple 公证，macOS / Windows 首次运行可能弹出安全拦截提示。
-          - **回退方式**：
-            - **LastHop Panel**：在面板「规则与维护 → 移除配置」一键清除脚本区块并恢复原脚本；
-            - **LastHop for Clash Verge**：完全退出客户端后运行同目录 \`lasthop-setup\` 输入 \`REMOVE\` 恢复原版应用与脚本（升级官方 Clash Verge 前请先卸载）。
+          ### 进阶下载：重编译版 LastHop for Clash Verge（侧栏内置「出口」页）
 
-          完整变更记录与文档请参见 [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/CHANGELOG.md) 与 [README.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/README.md)。
+          基于 Clash Verge Rev \`v2.6.0\`（\`a5f58a7f\`），附带可逆安装/卸载器 \`lasthop-setup\`（安装前自动备份原应用并校验 SHA-256）：
+
+          | 平台 / 架构 | 安装包 | 说明 |
+          | --- | --- | --- |
+          | **macOS Apple Silicon (M1–M4)** | [LastHop-Verge-macos-arm64.zip](${base}/LastHop-Verge-macos-arm64.zip) | 需已安装官方签名的 \`/Applications/Clash Verge.app\` |
+          | **Windows 64 位 (x64 · 实验)** | [LastHop-Verge-windows-x64.zip](${base}/LastHop-Verge-windows-x64.zip) | 需已安装标准路径 \`%ProgramFiles%\\Clash Verge\\clash-verge.exe\` |
+
+          ---
+
+          ### 首次运行与校验提示
+
+          1. **先运行一次官方客户端**：请先安装并运行官方 Clash Verge Rev、至少加载一次订阅（确保存在 \`profiles/Script.js\`）。两个版本共用同一段配置区块，同一时间请只用一种界面保存配置。
+          2. **系统安全提示（未公证/未购买代码签名证书）**：
+             - **macOS**：首次双击 \`LastHop.app\` 如提示「无法验证开发者」或「已损坏」，在终端执行 \`xattr -cr LastHop.app\` 后再次打开（或在「系统设置 → 隐私与安全性」点击仍要打开）。
+             - **Windows**：如 SmartScreen 弹出提示，点击「更多信息 → 仍要运行」。
+          3. **校验文件完整性**：下载 [SHA256SUMS](${base}/SHA256SUMS) 后执行 \`shasum -a 256 -c SHA256SUMS\`（macOS）或 \`Get-FileHash <文件>\`（Windows PowerShell）。
+          4. **卸载与回退**：
+             - **LastHop Panel**：在面板「规则与维护 → 移除配置」一键恢复原 \`Script.js\`；
+             - **LastHop for Clash Verge**：退出客户端后运行 \`lasthop-setup\` 输入 \`REMOVE\` 恢复原版应用与脚本（升级官方 Clash Verge 前请先卸载）。
+
+          对应源码：[lasthop-${tag}-source.tar.gz](${base}/lasthop-${tag}-source.tar.gz) · [clash-verge-rev-v2.6.0-source.tar.gz](${base}/clash-verge-rev-v2.6.0-source.tar.gz)
+          完整变更记录与使用文档：[CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/CHANGELOG.md) · [README.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/README.md)
           EOF
-          gh release create "$tag" assets/* --draft --prerelease --verify-tag \
-            --title "LastHop $tag" --notes-file release-notes.md
+          flags=(--verify-tag --title "LastHop ${tag}" --notes-file release-notes.md)
+          if [[ "$tag" == *-* ]]; then
+            flags+=(--prerelease)
+          else
+            flags+=(--latest)
+          fi
+          gh release create "$tag" assets/* "${flags[@]}"

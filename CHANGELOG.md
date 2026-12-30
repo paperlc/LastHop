@@ -4,6 +4,17 @@ All notable changes to **LastHop** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-30
+
+### Added
+- Pre-assembled, ad-hoc signed `LastHop.app` directly bundled inside `LastHop-Panel-macos-arm64.zip` and `LastHop-Panel-macos-amd64.zip` for double-click launch without running shell scripts.
+- Added `LastHop-Panel-windows-arm64.zip` release artifact alongside `windows-amd64` and `linux-amd64`.
+- Automated formal GitHub Releases with direct per-platform download tables, Gatekeeper/SmartScreen guidance, and SHA-256 verification commands.
+
+### Fixed
+- Fixed Windows CRLF line-ending mismatch in `verge/install.mjs` that broke the Windows Clash Verge sidebar build (`LastHop-Verge-windows-x64.zip`), with a dedicated CRLF unit test in `verge/install.test.mjs`.
+- Updated `.github/workflows/ci.yml` to run the Rust installer tests and Clippy on a `macos-latest` + `windows-latest` matrix matching supported platforms.
+
 ## [0.2.0] - 2026-12-30
 
 ### Changed
