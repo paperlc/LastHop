@@ -1,6 +1,11 @@
 name: Build LastHop Release
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 已推送到 main 的发布标签（如 v0.4.2），用于失败后重新发布
+        required: true
+        type: string
   push:
     tags: ['v*.*.*']
 permissions:
@@ -101,7 +106,7 @@ jobs:
           if-no-files-found: error
 
   release-panel:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: [panel-macos, panel]
     runs-on: ubuntu-latest
     permissions:
@@ -109,6 +114,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
           persist-credentials: false
       - run: git merge-base --is-ancestor HEAD origin/main
@@ -119,9 +125,10 @@ jobs:
       - name: Publish LastHop Release with Panel binaries
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          tag="$GITHUB_REF_NAME"
+          tag="$RELEASE_TAG"
           base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}"
           git archive --prefix="lasthop-${tag}/" HEAD | gzip -n > "assets/lasthop-${tag}-source.tar.gz"
           (cd assets && sha256sum *.zip *.tar.gz > SHA256SUMS)
@@ -171,12 +178,22 @@ jobs:
           完整变更记录与使用文档：[CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/CHANGELOG.md) · [README.md](https://github.com/${GITHUB_REPOSITORY}/blob/${tag}/README.md)
           EOF
           flags=(--verify-tag --title "LastHop ${tag}" --notes-file release-notes.md)
+          edit_flags=(--title "LastHop ${tag}" --notes-file release-notes.md)
           if [[ "$tag" == *-* ]]; then
             flags+=(--prerelease)
+            edit_flags+=(--prerelease)
           else
             flags+=(--latest)
+            edit_flags+=(--latest)
           fi
-          gh release create "$tag" assets/* "${flags[@]}"
+          # Idempotent: a re-run or an already-created Release must not fail or
+          # block release-verge from attaching the remaining assets.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" "${edit_flags[@]}"
+            gh release upload "$tag" assets/* --clobber
+          else
+            gh release create "$tag" assets/* "${flags[@]}"
+          fi
 
   # Run after panel-macos finishes (~45s) so macOS runner concurrency never
   # causes panel-macos and verge-sidebar to block each other in the queue.
@@ -268,7 +285,7 @@ jobs:
           if-no-files-found: error
 
   release-verge:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     needs: [release-panel, verge-sidebar]
     runs-on: ubuntu-latest
     permissions:
@@ -276,6 +293,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/checkout@v6
@@ -291,9 +309,10 @@ jobs:
       - name: Attach Clash Verge sidebar binaries and refresh SHA256SUMS
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          tag="$GITHUB_REF_NAME"
+          tag="$RELEASE_TAG"
           git archive --prefix="lasthop-${tag}/" HEAD | gzip -n > "assets/lasthop-${tag}-source.tar.gz"
           git -C upstream archive --prefix="clash-verge-rev-v2.6.0/" HEAD | gzip -n > "assets/clash-verge-rev-v2.6.0-source.tar.gz"
           (cd assets && sha256sum *.zip *.tar.gz > SHA256SUMS)
