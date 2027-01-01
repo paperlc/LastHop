@@ -241,8 +241,31 @@ async function confirm(text: string, title: string, ok: string): Promise<boolean
   }
 }
 
+let checkTimer: number | undefined
+
+function clearCheckTimer() {
+  if (checkTimer !== undefined) {
+    window.clearTimeout(checkTimer)
+    checkTimer = undefined
+  }
+}
+
+function scheduleCheck(delay: number, retriesLeft: number) {
+  clearCheckTimer()
+  checkTimer = window.setTimeout(async () => {
+    checkTimer = undefined
+    if (busy.value) return
+    await call('check')
+    if (retriesLeft > 0 && !busy.value && ip.value.startsWith('未能')) {
+      say('出口暂未连通，3 秒后自动重试一次', 'warning')
+      scheduleCheck(3000, retriesLeft - 1)
+    }
+  }, delay)
+}
+
 async function call(action: string, forget = false, index = current.value) {
   if (busy.value) return
+  if (action !== 'check') clearCheckTimer()
   if (action === 'remove' && !(await confirm('移除链式配置并恢复原脚本？本地仍会保留上一次备份。', '移除配置', '移除'))) return
   const data: Record<string, unknown> = { on: on.value, restart: restart.value }
   if (action === 'save') {
@@ -337,7 +360,7 @@ async function call(action: string, forget = false, index = current.value) {
       )
       if (on.value) {
         // Give Clash a moment to load the new script before probing the egress IP.
-        window.setTimeout(() => call('check'), result.restarted ? 5000 : 2000)
+        scheduleCheck(result.restarted ? 5000 : 2000, 1)
       }
     }
   } catch {
@@ -377,6 +400,7 @@ onMounted(() => {
   call('load')
 })
 onUnmounted(() => {
+  clearCheckTimer()
   scheme.removeEventListener('change', syncScheme)
 })
 </script>
