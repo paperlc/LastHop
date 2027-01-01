@@ -1,0 +1,33 @@
+name: Installer macOS
+# Runs macOS Rust installer tests and Clippy without adding a macOS runner to
+# every PR (macOS queue congestion cancelled jobs after 15 minutes).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'installer/**'
+  pull_request:
+    paths:
+      - 'installer/**'
+concurrency:
+  group: installer-macos-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy
+          rustup override set 1.100.1
+      - name: Test and lint Rust installer
+        working-directory: installer
+        run: |
+          cargo test --locked
+          cargo clippy --locked --all-targets -- -D warnings
