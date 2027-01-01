@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- 出口 IP 检测不再只读 `mixed-port`：按 `mixed-port` → `port` → `socks-port` 顺序选择本地代理端口，自定义脚本路径时也尝试默认配置目录中的 `clash-verge.yaml`。
+
 ### Security
 - 面板标准输出只打印本机地址（`http://127.0.0.1:<端口>/`），不再打印带随机访问令牌的完整链接。
 

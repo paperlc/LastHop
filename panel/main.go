@@ -103,13 +103,41 @@ func restart() bool {
 	return false
 }
 
+// proxyAddress finds the local HTTP proxy endpoint from clash-verge.yaml,
+// preferring mixed-port and falling back to port or socks-port.
+func proxyAddress(data []byte) string {
+	for _, key := range []string{"mixed-port", "port", "socks-port"} {
+		match := regexp.MustCompile(`(?m)^` + key + `:\s*([0-9]+)`).FindSubmatch(data)
+		if len(match) == 2 {
+			return "http://127.0.0.1:" + string(match[1])
+		}
+	}
+	return ""
+}
+
 func check(script string) string {
-	data, _ := os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(script)), "clash-verge.yaml"))
-	match := regexp.MustCompile(`(?m)^mixed-port:\s*([0-9]+)`).FindSubmatch(data)
-	if len(match) < 2 {
+	var data []byte
+	for _, dir := range []string{filepath.Dir(filepath.Dir(script))} {
+		if b, err := os.ReadFile(filepath.Join(dir, "clash-verge.yaml")); err == nil {
+			data = b
+			break
+		}
+	}
+	if len(data) == 0 {
+		if cfgDir, err := os.UserConfigDir(); err == nil {
+			for _, id := range []string{"io.github.clash-verge-rev.clash-verge-rev", "io.github.clash-verge-rev.clash-verge", "io.github.clash-verge-rev"} {
+				if b, e := os.ReadFile(filepath.Join(cfgDir, id, "clash-verge.yaml")); e == nil {
+					data = b
+					break
+				}
+			}
+		}
+	}
+	proxy := proxyAddress(data)
+	if proxy == "" {
 		return ""
 	}
-	u, _ := url.Parse("http://127.0.0.1:" + string(match[1]))
+	u, _ := url.Parse(proxy)
 	t := &http.Transport{Proxy: http.ProxyURL(u), DisableKeepAlives: true}
 	client := http.Client{Transport: t, Timeout: 9 * time.Second}
 	for _, site := range []string{"https://api.ipify.org", "https://checkip.amazonaws.com"} {

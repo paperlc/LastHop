@@ -792,7 +792,8 @@ onUnmounted(() => {
               </el-collapse-item>
               <el-collapse-item title="如何验证实际出口 IP？" name="verify">
                 <p class="guide-p">
-                  点击左侧栏的「检测」按钮，面板会经本机 Clash <code>mixed-port</code> 请求 ipify / AWS Check IP。
+                  点击左侧栏的「检测」按钮，面板会经本机 Clash 代理端口（<code>mixed-port</code> / <code>port</code> /
+                  <code>socks-port</code>）请求 ipify / AWS Check IP。
                   切换出口后请使用新连接进行验证。
                 </p>
               </el-collapse-item>

@@ -183,6 +183,24 @@ func TestExistingFlow(t *testing.T) {
 	}
 }
 
+func TestProxyAddress(t *testing.T) {
+	cases := []struct {
+		yaml string
+		want string
+	}{
+		{"mixed-port: 7897\nport: 7890\n", "http://127.0.0.1:7897"},
+		{"port: 7890\nsocks-port: 7891\n", "http://127.0.0.1:7890"},
+		{"socks-port: 7891\n", "http://127.0.0.1:7891"},
+		{"socks-port: 7891\n", "http://127.0.0.1:7891"},
+		{"mode: rule\n", ""},
+	}
+	for _, tc := range cases {
+		if got := proxyAddress([]byte(tc.yaml)); got != tc.want {
+			t.Fatalf("proxyAddress(%q) = %q, want %q", tc.yaml, got, tc.want)
+		}
+	}
+}
+
 func TestFocusRunning(t *testing.T) {
 	var key, origin string
 	focused := true
