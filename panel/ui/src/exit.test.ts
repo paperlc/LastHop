@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { blank, parseExitLine, passwordKept, validHost, validPort, type Exit } from './exit'
+import { blank, exitDirty, parseExitLine, passwordKept, validHost, validPort, type Exit } from './exit'
 
 describe('parseExitLine', () => {
   test('accepts host and port only', () => {
@@ -58,5 +58,25 @@ describe('field validation', () => {
   })
   test('blank entries start as socks5 without credentials', () => {
     expect(blank()).toEqual({ protocol: 'socks5', host: '', port: '', username: '', password: '' })
+  })
+})
+
+describe('exitDirty', () => {
+  const saved: Exit = { protocol: 'socks5', host: 'example.com', port: 1080, username: '', password: '' }
+  const base = { form: { ...saved }, original: { ...saved }, current: 0, on: true, savedOn: true }
+  test('clean when form matches saved values', () => {
+    expect(exitDirty(base)).toBe(false)
+    expect(exitDirty({ ...base, form: { ...base.form, port: '1080' } })).toBe(false)
+  })
+  test('dirty on chaining toggle, field edit or another row selection', () => {
+    expect(exitDirty({ ...base, on: false })).toBe(true)
+    expect(exitDirty({ ...base, form: { ...saved, host: 'other' } })).toBe(true)
+    expect(exitDirty({ ...base, form: { ...saved, password: 'new' } })).toBe(true)
+    expect(exitDirty({ ...base, current: 1 })).toBe(true)
+  })
+  test('an untouched new exit is not dirty until edited', () => {
+    const fresh = { ...base, current: -1, form: blank(), original: null }
+    expect(exitDirty(fresh)).toBe(false)
+    expect(exitDirty({ ...fresh, form: { ...fresh.form, host: 'x' } })).toBe(true)
   })
 })

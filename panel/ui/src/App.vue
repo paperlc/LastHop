@@ -21,7 +21,7 @@ import {
   WarningFilled,
 } from '@element-plus/icons-vue'
 
-import { blank, parseExitLine, passwordKept, validHost, validPort, type Exit } from './exit'
+import { blank, exitDirty, parseExitLine, passwordKept, validHost, validPort, type Exit } from './exit'
 import { post, type Reply } from './api'
 
 type NavKey = 'exits' | 'manage'
@@ -67,7 +67,6 @@ const hasPassword = ref(false)
 const checking = ref(false)
 const dark = ref(false)
 const ip = ref('尚未检测')
-const isDirty = ref(false)
 const message = ref<{ text: string; tone: 'info' | 'success' | 'warning' | 'error' }>({
   text: '正在读取配置…',
   tone: 'info',
@@ -83,6 +82,9 @@ const activeGuides = ref<string[]>(['flow'])
 
 const form = reactive<Exit>(blank())
 const original = ref<Exit | null>(null)
+const isDirty = computed(() =>
+  exitDirty({ form, original: original.value, current: current.value, on: on.value, savedOn: savedOn.value }),
+)
 const paste = ref('')
 const formRef = useTemplateRef<FormInstance>('formRef')
 
@@ -140,8 +142,8 @@ const rules: FormRules<Exit> = {
 function say(text: string, tone: 'info' | 'success' | 'warning' | 'error' = 'info') {
   message.value = { text, tone }
 }
+// Dirty state itself is derived in exitDirty(); this only shows a hint.
 function markDirty(hint = '有未保存的更改') {
-  isDirty.value = true
   say(hint, 'warning')
 }
 function fill(row: Partial<Exit>) {
@@ -169,7 +171,6 @@ function selectRow(index: number) {
   if (index !== 0 || !savedOn.value) {
     markDirty(`已切换至 ${row.host}:${row.port}，点击保存生效`)
   } else {
-    isDirty.value = false
     say('', 'info')
   }
 }
@@ -197,7 +198,6 @@ function cancelCreate() {
   showPaste.value = false
   paste.value = ''
   on.value = savedOn.value
-  isDirty.value = false
   say('', 'info')
 }
 
@@ -314,7 +314,6 @@ async function call(action: string, forget = false, index = current.value) {
     fill(settings)
     hasPassword.value = !!result.hasPassword
     authOpen.value = !!settings.username
-    isDirty.value = false
     showPaste.value = false
     paste.value = ''
     if (action === 'load') {

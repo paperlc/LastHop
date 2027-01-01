@@ -9,6 +9,26 @@ export const validPort = (port: number | string) => {
   return port !== '' && Number.isInteger(value) && value >= 1 && value <= 65535
 }
 
+export type DirtyState = { form: Exit; original: Exit | null; current: number; on: boolean; savedOn: boolean }
+
+// A form is dirty when chaining differs from what was saved, when a non-active
+// exit row is selected, or when any field differs from the last loaded values.
+export function exitDirty(s: DirtyState): boolean {
+  if (s.on !== s.savedOn) return true
+  if (s.current > 0) return true
+  const o = s.original
+  if (!o) {
+    return !!(s.form.host || s.form.port || s.form.username || s.form.password) || s.form.protocol !== 'socks5'
+  }
+  return (
+    s.form.protocol !== o.protocol ||
+    s.form.host !== o.host ||
+    String(s.form.port) !== String(o.port) ||
+    s.form.username !== o.username ||
+    s.form.password !== o.password
+  )
+}
+
 // The server keeps a saved password only when nothing but the password field
 // changed, so the same rule is checked before the request is sent.
 export function passwordKept(saved: Exit | null, hasPassword: boolean, form: Exit): boolean {
