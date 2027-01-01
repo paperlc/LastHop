@@ -67,6 +67,7 @@ const hasPassword = ref(false)
 const checking = ref(false)
 const dark = ref(false)
 const ip = ref('尚未检测')
+const scriptPath = ref('')
 const message = ref<{ text: string; tone: 'info' | 'success' | 'warning' | 'error' }>({
   text: '正在读取配置…',
   tone: 'info',
@@ -330,6 +331,7 @@ async function call(action: string, forget = false, index = current.value) {
     ready.value = true
     rows.value = result.entries || []
     mac.value = !!result.mac
+    if (result.script) scriptPath.value = result.script
     const settings = result.settings || {}
     current.value = rows.value.length ? 0 : -1
     on.value = !!settings.on
@@ -819,6 +821,10 @@ onUnmounted(() => {
               <div class="tile-row">
                 <span>自动备份</span>
                 <code class="mono">Script.js.chain-backup</code>
+              </div>
+              <div class="tile-row path-row">
+                <span>配置脚本</span>
+                <code class="mono path-value" :title="scriptPath">{{ scriptPath || '未找到' }}</code>
               </div>
             </div>
 

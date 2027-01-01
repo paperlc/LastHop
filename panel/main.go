@@ -174,7 +174,7 @@ func (p *panel) handler() http.Handler {
 			p.idle.Reset(30 * time.Minute)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		result := map[string]any{"mac": runtime.GOOS == "darwin", "window": p.native}
+		result := map[string]any{"mac": runtime.GOOS == "darwin", "window": p.native, "script": p.script}
 		defer func() { json.NewEncoder(w).Encode(result) }()
 		if r.URL.Path == "/exit" {
 			if p.exit != nil {
@@ -184,7 +184,11 @@ func (p *panel) handler() http.Handler {
 		}
 		raw, err := os.ReadFile(p.script)
 		if err != nil {
-			result["error"] = "找不到 Clash Verge Rev 的 profiles/Script.js，请先运行一次客户端。"
+			if p.script != "" {
+				result["error"] = "无法读取脚本文件：" + p.script
+			} else {
+				result["error"] = "找不到 Clash Verge Rev 的 profiles/Script.js，请先运行一次客户端。"
+			}
 			return
 		}
 		_, s, err := parse(string(raw))
@@ -415,6 +419,11 @@ func main() {
 	host := ln.Addr().String()
 	key := rand.Text()
 	script := locate()
+	if custom := configuredScript(os.Args[1:], os.Getenv("LASTHOP_SCRIPT")); custom != "" {
+		if abs, err := filepath.Abs(custom); err == nil {
+			script = abs
+		}
+	}
 	link := "http://" + host + "/#" + key
 	quit := func() {
 		removeState(state)

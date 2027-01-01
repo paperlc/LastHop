@@ -151,3 +151,18 @@ func save(path, prev string, s Settings, remove bool) error {
 	}
 	return nil
 }
+
+// configuredScript resolves --script <path> / --script=<path> from args, then
+// the environment value, so portable or custom installs can point at any
+// Clash Verge Script.js.
+func configuredScript(args []string, env string) string {
+	for i, arg := range args {
+		if arg == "--script" && i+1 < len(args) {
+			return args[i+1]
+		}
+		if strings.HasPrefix(arg, "--script=") {
+			return strings.TrimPrefix(arg, "--script=")
+		}
+	}
+	return env
+}

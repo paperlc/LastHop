@@ -950,6 +950,22 @@ html.dark .meta-chip.pending {
   color: var(--cp-muted);
 }
 
+.path-row {
+  align-items: flex-start;
+}
+
+.path-row > span {
+  flex-shrink: 0;
+}
+
+.path-value {
+  margin-left: 12px;
+  text-align: right;
+  word-break: break-all;
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
 .danger-tile {
   padding: 14px;
   border-radius: 10px;

@@ -1,6 +1,7 @@
 import type { Exit } from './exit'
 
 export type Reply = {
+  script?: string
   mac?: boolean
   error?: string
   ip?: string

@@ -55,3 +55,18 @@ func TestSwitch(t *testing.T) {
 		t.Fatal("restore failed")
 	}
 }
+
+func TestConfiguredScript(t *testing.T) {
+	if got := configuredScript([]string{"--script", "/tmp/a.js"}, "env"); got != "/tmp/a.js" {
+		t.Fatalf("flag form got %q", got)
+	}
+	if got := configuredScript([]string{"--script=/tmp/b.js"}, "env"); got != "/tmp/b.js" {
+		t.Fatalf("equals form got %q", got)
+	}
+	if got := configuredScript([]string{"--script"}, "env"); got != "env" {
+		t.Fatalf("dangling flag should fall back to env, got %q", got)
+	}
+	if got := configuredScript(nil, ""); got != "" {
+		t.Fatalf("expected empty default, got %q", got)
+	}
+}

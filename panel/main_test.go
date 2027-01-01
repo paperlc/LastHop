@@ -110,9 +110,11 @@ func TestPanelHandler(t *testing.T) {
 		Window  bool   `json:"window"`
 		Entries []any  `json:"entries"`
 		Error   string `json:"error"`
+		Script  string `json:"script"`
 	}
 	if load.Code != http.StatusOK || json.Unmarshal(load.Body.Bytes(), &out) != nil ||
-		out.Error != "" || out.Mac != (runtime.GOOS == "darwin") || !out.Window || len(out.Entries) != 0 {
+		out.Error != "" || out.Mac != (runtime.GOOS == "darwin") || !out.Window || len(out.Entries) != 0 ||
+		out.Script != script {
 		t.Fatalf("unexpected load payload %s", load.Body.String())
 	}
 	saved := post("save", key, origin,
