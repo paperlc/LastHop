@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Security
+- 面板标准输出只打印本机地址（`http://127.0.0.1:<端口>/`），不再打印带随机访问令牌的完整链接。
+
 ### Added
 - 面板偏好持久化：手动选择的主题与侧栏折叠状态记入 localStorage，重启后保留；未手动选择主题时仍跟随系统。
 - 保存且启用链式代理后自动检测出口 IP（请求重启客户端时延迟 5 秒，否则 2 秒），无需再手动点击「检测」。

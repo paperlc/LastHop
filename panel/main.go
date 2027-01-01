@@ -3,9 +3,9 @@ package main
 import (
 	"bytes"
 	"compress/gzip"
-	"encoding/csv"
 	"crypto/rand"
 	"embed"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -440,7 +440,7 @@ func main() {
 				ReadHeaderTimeout: 5 * time.Second,
 				ReadTimeout:       10 * time.Second,
 			}
-			fmt.Println(link)
+			fmt.Println("http://" + host + "/")
 			go func() { _ = server.Serve(ln) }()
 			_ = win.Run()
 			return
@@ -461,6 +461,6 @@ func main() {
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 	}
-	fmt.Println(link)
+	fmt.Println("http://" + host + "/")
 	_ = server.Serve(ln)
 }
