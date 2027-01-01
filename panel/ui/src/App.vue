@@ -45,6 +45,24 @@ try {
 
 const blank = (): Exit => ({ protocol: 'socks5', host: '', port: '', username: '', password: '' })
 
+const prefs = {
+  get(key: string): string | null {
+    try {
+      return localStorage.getItem(key)
+    } catch {
+      return null
+    }
+  },
+  set(key: string, value: string) {
+    try {
+      localStorage.setItem(key, value)
+    } catch {
+      /* storage unavailable in private mode */
+    }
+  },
+}
+const themePref = prefs.get('panel-dark')
+
 const ready = ref(false)
 const busy = ref(false)
 const exited = ref(false)
@@ -67,7 +85,8 @@ const message = ref<{ text: string; tone: 'info' | 'success' | 'warning' | 'erro
 
 // Navigation & expand/collapse states
 const nav = ref<NavKey>('exits')
-const sidebarCollapsed = ref(false)
+const sidebarCollapsed = ref(prefs.get('panel-collapsed') === '1')
+watch(sidebarCollapsed, (value) => prefs.set('panel-collapsed', value ? '1' : '0'))
 const showPaste = ref(false)
 const authOpen = ref(false)
 const activeGuides = ref<string[]>(['flow'])
@@ -333,13 +352,18 @@ async function call(action: string, forget = false, index = current.value) {
         result.restarted ? '已移除配置并请求重启。' : '已移除配置并恢复原脚本，请在 Clash 中重新加载订阅或重启 Clash。',
         'success',
       )
-    else
+    else {
       say(
         result.restarted
-          ? '已保存并请求重启，稍后可检测出口。'
-          : '已保存，请在 Clash 中重新加载订阅或退出并重新打开 Clash。',
+          ? '已保存并请求重启，将自动检测出口。'
+          : '已保存，请在 Clash 中重新加载订阅或重启 Clash；将自动检测出口。',
         'success',
       )
+      if (on.value) {
+        // Give Clash a moment to load the new script before probing the egress IP.
+        window.setTimeout(() => call('check'), result.restarted ? 5000 : 2000)
+      }
+    }
   } catch {
     say('面板连接已断开，请重新打开应用。', 'error')
   } finally {
@@ -355,11 +379,13 @@ async function removeRow(index: number) {
 
 function toggleTheme() {
   dark.value = !dark.value
+  prefs.set('panel-dark', dark.value ? '1' : '0')
 }
 
 const scheme = window.matchMedia('(prefers-color-scheme: dark)')
 const syncScheme = (event: MediaQueryListEvent) => {
-  dark.value = event.matches
+  // An explicit theme choice wins over later system changes.
+  if (prefs.get('panel-dark') === null) dark.value = event.matches
 }
 watch(
   dark,
@@ -370,7 +396,7 @@ watch(
 )
 
 onMounted(() => {
-  dark.value = scheme.matches
+  dark.value = themePref === null ? scheme.matches : themePref === '1'
   scheme.addEventListener('change', syncScheme)
   call('load')
 })
