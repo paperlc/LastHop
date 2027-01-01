@@ -7,22 +7,20 @@ import {
   Checked,
   Connection,
   CopyDocument,
-  Delete,
   Expand,
   Fold,
-  Key,
   Lock,
   Moon,
-  Plus,
   Right,
   Setting,
   Sunny,
   SwitchButton,
-  WarningFilled,
 } from '@element-plus/icons-vue'
 
 import { blank, exitDirty, parseExitLine, passwordKept, validHost, validPort, type Exit } from './exit'
 import { post, type Reply } from './api'
+import ExitList from './components/ExitList.vue'
+import ManagePanel from './components/ManagePanel.vue'
 
 type NavKey = 'exits' | 'manage'
 
@@ -79,7 +77,6 @@ const sidebarCollapsed = ref(prefs.get('panel-collapsed') === '1')
 watch(sidebarCollapsed, (value) => prefs.set('panel-collapsed', value ? '1' : '0'))
 const showPaste = ref(false)
 const authOpen = ref(false)
-const activeGuides = ref<string[]>(['flow'])
 
 const form = reactive<Exit>(blank())
 const original = ref<Exit | null>(null)
@@ -618,70 +615,17 @@ onUnmounted(() => {
         <!-- View 1: Horizontal Master-Detail Exit Manager -->
         <div v-if="nav === 'exits'" class="split-body">
           <!-- Middle Pane: Exit List -->
-          <section class="list-pane">
-            <div class="pane-head">
-              <div class="pane-title">
-                <h2>出口列表</h2>
-                <span class="pill-count">{{ rows.length }}</span>
-              </div>
-              <el-button
-                id="add"
-                size="small"
-                :type="isCreating ? 'primary' : ''"
-                :plain="!isCreating"
-                :icon="Plus"
-                :disabled="locked"
-                @click="startCreate"
-              >
-                添加
-              </el-button>
-            </div>
-
-            <div id="rows" class="list-scroll">
-              <div v-if="!rows.length" class="list-empty">
-                <el-icon :size="22" class="empty-icon"><Connection /></el-icon>
-                <p>尚未配置静态出口</p>
-                <span>在右侧填写地址与端口后保存即可启用</span>
-              </div>
-
-              <div
-                v-for="(row, index) in rows"
-                :key="`${index}-${row.host}-${row.port}`"
-                class="exit-card"
-                :class="{ selected: current === index }"
-                @click="selectRow(index)"
-              >
-                <div class="exit-card-top">
-                  <span class="radio-dot" :class="{ on: current === index }"></span>
-                  <span class="exit-host mono">{{ row.host }}:{{ row.port }}</span>
-                  <button
-                    v-if="rows.length >= 2"
-                    type="button"
-                    class="row-del"
-                    :disabled="locked"
-                    title="删除此出口"
-                    :aria-label="`删除出口 ${row.host}`"
-                    @click.stop="removeRow(index)"
-                  >
-                    <el-icon :size="14"><Delete /></el-icon>
-                  </button>
-                </div>
-
-                <div class="exit-card-meta">
-                  <span class="meta-chip proto">{{ row.protocol.toUpperCase() }}</span>
-                  <span v-if="row.username" class="meta-chip">
-                    <el-icon :size="11"><Key /></el-icon>
-                    认证
-                  </span>
-                  <span v-if="index === 0 && on && current === 0 && !isDirty" class="meta-chip live">使用中</span>
-                  <span v-else-if="current === index && isDirty" class="meta-chip pending">待保存</span>
-                  <span v-else-if="index === 0" class="meta-chip">默认</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="list-foot-hint">点击列表项切换并编辑；删除当前出口会关闭链式代理。</div>
-          </section>
+<ExitList
+            :rows="rows"
+            :current="current"
+            :is-creating="isCreating"
+            :on="on"
+            :dirty="isDirty"
+            :locked="locked"
+            @select="selectRow"
+            @remove="removeRow"
+            @add="startCreate"
+          />
 
           <!-- Right Pane: Inspector & Editor -->
           <section class="detail-pane">
@@ -808,79 +752,16 @@ onUnmounted(() => {
           </section>
         </div>
 
-        <!-- View 2: Horizontal 2-Column Rules & Maintenance -->
-        <div v-else class="manage-body">
-          <section class="manage-col">
-            <h2 class="manage-heading">链路说明</h2>
-            <el-collapse v-model="activeGuides" class="guide-collapse">
-              <el-collapse-item title="链式出口如何工作？" name="flow">
-                <p class="guide-p">
-                  开启后，每个显式节点都会在原线路之后接入同一个静态出口（<code>前置节点 → 静态出口 → 目标</code>）。
-                  直连（DIRECT）和拒绝（REJECT）规则不受影响。
-                </p>
-              </el-collapse-item>
-              <el-collapse-item title="切换节点或订阅需要重配吗？" name="switch">
-                <p class="guide-p">
-                  不需要。在 Clash Verge 的「代理」页手动选节点、选择自动测速组或更新订阅时，静态出口会自动沿用。
-                </p>
-              </el-collapse-item>
-              <el-collapse-item title="如何验证实际出口 IP？" name="verify">
-                <p class="guide-p">
-                  点击左侧栏的「检测」按钮，面板会经本机 Clash 代理端口（<code>mixed-port</code> / <code>port</code> /
-                  <code>socks-port</code>）请求 ipify / AWS Check IP。
-                  切换出口后请使用新连接进行验证。
-                </p>
-              </el-collapse-item>
-              <el-collapse-item title="安全与隐私说明" name="privacy">
-                <p class="guide-p">
-                  面板仅监听 <code>127.0.0.1</code> 并校验随机令牌，不加载任何远程资源；{{
-                    appWindow ? '关闭窗口即退出应用' : '空闲 30 分钟后自动退出'
-                  }}。
-                  凭据保存在本机全局脚本及备份中，请勿公开这些文件。
-                </p>
-              </el-collapse-item>
-            </el-collapse>
-          </section>
-
-          <section class="manage-col">
-            <h2 class="manage-heading">配置维护</h2>
-            <div class="info-tile">
-              <div class="tile-row">
-                <span>当前状态</span>
-                <strong>{{ on ? '链式代理已开启' : '链式代理未开启' }}</strong>
-              </div>
-              <div class="tile-row">
-                <span>已保存出口</span>
-                <strong class="mono">{{ rows.length }} 个</strong>
-              </div>
-              <div class="tile-row">
-                <span>自动备份</span>
-                <code class="mono">Script.js.chain-backup</code>
-              </div>
-              <div class="tile-row path-row">
-                <span>配置脚本</span>
-                <code class="mono path-value" :title="scriptPath">{{ scriptPath || '未找到' }}</code>
-              </div>
-            </div>
-
-            <div>
-              <el-button id="diag" size="small" plain :icon="CopyDocument" @click="copyDiagnostics">复制诊断信息</el-button>
-            </div>
-
-            <div class="danger-tile">
-              <div class="danger-head">
-                <el-icon :size="16"><WarningFilled /></el-icon>
-                <strong>移除链式配置</strong>
-              </div>
-              <p>
-                删除 <code>Script.js</code> 中的 LastHop 链式配置区块并恢复原脚本，同时清空所有已保存出口。仅剩最后一个出口时需通过此操作删除。
-              </p>
-              <el-button id="remove" size="small" type="danger" plain :icon="Delete" :disabled="locked" @click="call('remove')">
-                移除配置并恢复原脚本
-              </el-button>
-            </div>
-          </section>
-        </div>
+<ManagePanel
+          v-else
+          :app-window="appWindow"
+          :on="on"
+          :rows-count="rows.length"
+          :script-path="scriptPath"
+          :locked="locked"
+          @remove="call('remove')"
+          @diag="copyDiagnostics"
+        />
 
         <!-- Compact Bottom Action Footer -->
         <footer class="ws-foot" :class="{ dirty: isDirty }">
