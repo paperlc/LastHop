@@ -5,6 +5,7 @@ on:
     - cron: '15 5 * * 1'
 permissions:
   contents: read
+  issues: write
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -16,6 +17,14 @@ jobs:
           tag=$(gh api repos/clash-verge-rev/clash-verge-rev/releases/latest --jq .tag_name)
           echo "Verge $tag (tested v2.6.0)" >> "$GITHUB_STEP_SUMMARY"
           if [[ "$tag" != v2.6.0 ]]; then
+            title="适配 Clash Verge Rev ${tag}"
+            # Reuse an existing open issue for this version instead of opening
+            # duplicates on every weekly run.
+            existing=$(gh issue list --state open --limit 50 --search "$title in:title" --json title \
+              --jq --arg t "$title" '.[] | select(.title == $t) | .title')
+            if [[ -z "$existing" ]]; then
+              gh issue create --title "$title" --body "上游 Clash Verge Rev 最新稳定版已更新为 ${tag}，当前插件固定适配 v2.6.0（a5f58a7f）。按 AGENTS.md 在独立分支与 PR 中升级固定提交，重新检查路径、补丁、签名、安装/卸载回滚与双平台构建，并在 macOS 与 Windows 实机验证后标记兼容。"
+            fi
             echo "::error::Review upstream release before updating the pinned commit"
             exit 1
           fi
