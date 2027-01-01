@@ -104,6 +104,7 @@ func newNativeWindow(link, title string) (nativeWindow, error) {
 	}
 	dataPath := filepath.Join(dir, "lasthop", "webview2")
 	_ = os.MkdirAll(dataPath, 0o700)
+	cleanWebView2Cache(dataPath)
 	dpi := systemDPI()
 	width, height := windowSize(dpi)
 	wv := webview2.NewWithOptions(webview2.WebViewOptions{
@@ -149,5 +150,14 @@ func (w *windowsWindow) Focus() {
 func allowForeground(pid int) {
 	if pid > 0 {
 		procAllowSetForeground.Call(uintptr(pid))
+	}
+}
+
+// cleanWebView2Cache drops disposable WebView2 caches on startup (the panel is
+// the only instance by then), preventing the profile from growing unbounded.
+// Local Storage, which holds UI preferences, is left intact.
+func cleanWebView2Cache(dataPath string) {
+	for _, name := range []string{"Cache", "Code Cache", "GPUCache", "Crashpad"} {
+		_ = os.RemoveAll(filepath.Join(dataPath, name))
 	}
 }
