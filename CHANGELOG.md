@@ -6,9 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- 面板偏好持久化：手动选择的主题与侧栏折叠状态记入 localStorage，重启后保留；未手动选择主题时仍跟随系统。
+- 保存且启用链式代理后自动检测出口 IP（请求重启客户端时延迟 5 秒，否则 2 秒），无需再手动点击「检测」。
+- 前端新增 Vitest 单元测试（出口整行解析、密码保留规则、地址与端口校验、API 请求封装），CI 增加 `npm test`。
+
 ### Changed
 - 面板界面改为按需加载 Element Plus 组件与样式：JS 从 1017 kB 降到 350 kB，CSS 从 384 kB 降到 105 kB，交互与外观不变。
 - 内嵌界面资源改为预压缩 gzip 存储，服务端按 `Accept-Encoding` 直接返回压缩内容（不支持的客户端自动解压）：内嵌资源从约 1.4 MB 降到 134 kB，macOS 与 Windows 可执行文件各减小约 1.25 MB。
+- 前端 API 请求封装与出口解析/校验逻辑从 `App.vue` 拆分为独立模块，行为不变。
 
 ## [0.4.2] - 2027-01-01
 
