@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"compress/gzip"
+	"encoding/csv"
 	"crypto/rand"
 	"embed"
 	"encoding/json"
@@ -290,13 +291,30 @@ func finishAlive(err error) bool {
 	return err == nil || !(errors.Is(err, syscall.ESRCH) || errors.Is(err, os.ErrProcessDone))
 }
 
+// pidListed checks the PID column of tasklist CSV output instead of matching
+// digits anywhere in the line (which could hit memory or session numbers).
+func pidListed(out []byte, pid int) bool {
+	r := csv.NewReader(bytes.NewReader(out))
+	r.FieldsPerRecord = -1
+	want := strconv.Itoa(pid)
+	for {
+		rec, err := r.Read()
+		if err != nil {
+			return false
+		}
+		if len(rec) > 1 && rec[1] == want {
+			return true
+		}
+	}
+}
+
 func alive(pid int) bool {
 	if pid <= 0 || pid == os.Getpid() {
 		return false
 	}
 	if runtime.GOOS == "windows" {
-		out, err := exec.Command("tasklist", "/FI", "PID eq "+strconv.Itoa(pid), "/NH").Output()
-		return err == nil && strings.Contains(string(out), strconv.Itoa(pid))
+		out, err := exec.Command("tasklist", "/FI", "PID eq "+strconv.Itoa(pid), "/NH", "/FO", "CSV").Output()
+		return err == nil && pidListed(out, pid)
 	}
 	p, err := os.FindProcess(pid)
 	if err != nil {

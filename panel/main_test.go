@@ -171,6 +171,14 @@ func TestExistingFlow(t *testing.T) {
 	if alive(1 << 30) {
 		t.Fatal("an impossible pid must count as dead")
 	}
+	csv := "INFO: No tasks are running which match the specified criteria.\n\"other.exe\",\"12456\",\"Console\",\"1\",\"1234,567 K\"\n"
+	if pidListed([]byte(csv), 1234) || pidListed([]byte(csv), 1245) {
+		t.Fatal("tasklist digits outside the PID column must not match")
+	}
+	csv = "\"lasthop-panel.exe\",\"12456\",\"Console\",\"1\",\"9,999 K\"\n"
+	if !pidListed([]byte(csv), 12456) {
+		t.Fatal("matching PID row should be found")
+	}
 }
 
 func TestFocusRunning(t *testing.T) {
