@@ -53,24 +53,6 @@ const prefs = {
 }
 const themePref = prefs.get('panel-dark')
 
-const prefs = {
-  get(key: string): string | null {
-    try {
-      return localStorage.getItem(key)
-    } catch {
-      return null
-    }
-  },
-  set(key: string, value: string) {
-    try {
-      localStorage.setItem(key, value)
-    } catch {
-      /* storage unavailable in private mode */
-    }
-  },
-}
-const themePref = prefs.get('panel-dark')
-
 const ready = ref(false)
 const busy = ref(false)
 const exited = ref(false)
