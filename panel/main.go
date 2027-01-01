@@ -396,7 +396,8 @@ func main() {
 
 	p := &panel{host: host, key: key, script: script}
 	if !browserMode() {
-		win, err := newNativeWindow(link, windowTitle)
+		// ?native=1 makes the UI fill the window instead of drawing the framed card.
+		win, err := newNativeWindow("http://"+host+"/?native=1#"+key, windowTitle)
 		if err == nil {
 			p.native = true
 			p.activate = win.Focus

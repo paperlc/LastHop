@@ -4,6 +4,12 @@ All notable changes to **LastHop** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2] - 2027-01-01
+
+### Fixed
+- 修复 Windows 上界面发糊：面板进程此前未声明 DPI 感知，Windows 会对整个窗口做位图拉伸。现在创建窗口前声明 Per-Monitor V2（旧系统逐级回退），并按系统 DPI 换算窗口与最小尺寸、限制在工作区内，避免小屏或高缩放下窗口被挤出屏幕。
+- 修复原生窗口四周留白：界面此前固定为 1040×630 的居中卡片，窗口放大后只有中间一块可操作。现在原生窗口模式下界面铺满整个窗口，浏览器模式（`--browser`）仍保留卡片样式。
+
 ## [0.4.1] - 2026-12-30
 
 ### Fixed

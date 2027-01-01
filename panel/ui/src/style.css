@@ -100,6 +100,22 @@ body {
   overflow: hidden;
 }
 
+/* The native window has no page chrome around it, so the frame fills it. */
+@media (min-width: 861px) {
+  .viewport.is-native {
+    padding: 0;
+  }
+
+  .viewport.is-native .app-frame {
+    max-width: none;
+    height: 100vh;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
 /* Collapsible Left Sidebar */
 .sidebar {
   display: flex;

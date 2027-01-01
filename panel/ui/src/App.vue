@@ -34,10 +34,11 @@ type Reply = {
 }
 type NavKey = 'exits' | 'manage'
 
+const native = new URLSearchParams(location.search).has('native')
 const token = location.hash.slice(1) || sessionStorage.getItem('panel') || ''
 sessionStorage.setItem('panel', token)
 try {
-  history.replaceState(null, '', '/')
+  history.replaceState(null, '', '/' + location.search)
 } catch {
   /* opened outside the panel origin */
 }
@@ -387,7 +388,7 @@ onUnmounted(() => {
     />
   </div>
 
-  <div v-else class="viewport">
+  <div v-else class="viewport" :class="{ 'is-native': native }">
     <div class="app-frame" :class="{ 'is-collapsed': sidebarCollapsed }">
       <!-- Left Collapsible Sidebar -->
       <aside class="sidebar">
