@@ -8,6 +8,9 @@ static NSString *gTitle = nil;
 static int gWidth = 1180;
 static int gHeight = 760;
 static NSWindow *gWindow = nil;
+static WKWebView *gWeb = nil;
+static BOOL gAllowClose = NO;
+static BOOL gCloseCheckRunning = NO;
 static NSApplication *gApp = nil;
 static id gDelegate = nil;
 static BOOL gPendingFocus = NO;
@@ -82,6 +85,7 @@ static BOOL gPendingFocus = NO;
     [web setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
     [web setNavigationDelegate:self];
     [gWindow setContentView:web];
+    gWeb = web;
     [gWindow makeKeyAndOrderFront:nil];
     [NSApp activateIgnoringOtherApps:YES];
     gPendingFocus = NO;
@@ -110,8 +114,67 @@ static BOOL gPendingFocus = NO;
     [self stopApp];
 }
 
+// The UI derives its dirty flag and stores it on window.__lasthopDirty. Close
+// requests run asynchronously because evaluateJavaScript cannot block the UI
+// thread without deadlocking it; confirmed closes set gAllowClose.
+- (void)closeWithConfirmation:(void (^)(void))closeAction {
+    if (gAllowClose) {
+        closeAction();
+        return;
+    }
+    if (gCloseCheckRunning) {
+        return;
+    }
+    gCloseCheckRunning = YES;
+    void (^handleDirty)(BOOL) = ^(BOOL dirty) {
+        gCloseCheckRunning = NO;
+        if (!dirty) {
+            gAllowClose = YES;
+            closeAction();
+            return;
+        }
+        NSAlert *alert = [[NSAlert alloc] init];
+        [alert setMessageText:@"有未保存的更改"];
+        [alert setInformativeText:@"现在关闭将丢失尚未保存的出口配置修改。"];
+        [alert addButtonWithTitle:@"仍然关闭"];
+        [alert addButtonWithTitle:@"继续编辑"];
+        [alert beginSheetModalForWindow:gWindow completionHandler:^(NSModalResponse response) {
+            if (response == NSAlertFirstButtonReturn) {
+                gAllowClose = YES;
+                closeAction();
+            }
+        }];
+    };
+    if (gWeb == nil) {
+        handleDirty(NO);
+        return;
+    }
+    [gWeb evaluateJavaScript:@"window.__lasthopDirty === true" completionHandler:^(id result, NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            BOOL dirty = error == nil && [result isKindOfClass:[NSNumber class]] && [result boolValue];
+            handleDirty(dirty);
+        });
+    }];
+}
+
+- (BOOL)windowShouldClose:(NSWindow *)sender {
+    if (gAllowClose) {
+        return YES;
+    }
+    [self closeWithConfirmation:^{
+        [gWindow close];
+    }];
+    return NO;
+}
+
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender {
-    [self stopApp];
+    if (gAllowClose) {
+        [self stopApp];
+        return NSTerminateCancel;
+    }
+    [self closeWithConfirmation:^{
+        [self stopApp];
+    }];
     return NSTerminateCancel;
 }
 

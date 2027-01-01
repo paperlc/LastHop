@@ -86,6 +86,19 @@ const original = ref<Exit | null>(null)
 const isDirty = computed(() =>
   exitDirty({ form, original: original.value, current: current.value, on: on.value, savedOn: savedOn.value }),
 )
+// Native window close hooks read this flag to confirm discarding edits.
+watch(
+  isDirty,
+  (value) => {
+    ;(window as unknown as { __lasthopDirty?: boolean }).__lasthopDirty = value
+  },
+  { immediate: true },
+)
+const onBeforeUnload = (event: BeforeUnloadEvent) => {
+  if (!isDirty.value) return
+  event.preventDefault()
+  event.returnValue = ''
+}
 const paste = ref('')
 const formRef = useTemplateRef<FormInstance>('formRef')
 
@@ -405,10 +418,12 @@ watch(
 onMounted(() => {
   dark.value = themePref === null ? scheme.matches : themePref === '1'
   scheme.addEventListener('change', syncScheme)
+  window.addEventListener('beforeunload', onBeforeUnload)
   call('load')
 })
 onUnmounted(() => {
   clearCheckTimer()
+  window.removeEventListener('beforeunload', onBeforeUnload)
   scheme.removeEventListener('change', syncScheme)
 })
 </script>

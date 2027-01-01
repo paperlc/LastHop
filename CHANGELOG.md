@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 面板偏好持久化：手动选择的主题与侧栏折叠状态记入 localStorage，重启后保留；未手动选择主题时仍跟随系统。
 - 保存且启用链式代理后自动检测出口 IP（请求重启客户端时延迟 5 秒，否则 2 秒），无需再手动点击「检测」。
 - 支持 `--script <路径>` 参数或 `LASTHOP_SCRIPT` 环境变量指定非默认位置的 `Script.js`（便携/自定义目录安装）；「规则与维护」页显示当前接管脚本路径。
+- 有未保存更改时，关闭/刷新浏览器标签页、macOS 原生窗口点叉或按 Cmd+Q 会先弹确认，避免误丢编辑内容（Windows WebView2 窗口关闭钩子暂不支持）。
 - 前端新增 Vitest 单元测试（出口整行解析、密码保留规则、地址与端口校验、API 请求封装），CI 增加 `npm test`。
 
 ### Changed
