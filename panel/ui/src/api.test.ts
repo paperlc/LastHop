@@ -18,6 +18,35 @@ test('posts JSON with the panel token', async () => {
   expect(init.method).toBe('POST')
   expect(init.headers['X-Panel']).toBe('secret')
   expect(JSON.parse(init.body)).toEqual({ on: true })
+  expect(init.signal).toBeInstanceOf(AbortSignal)
+})
+
+test('falls back to AbortController when AbortSignal.timeout is unavailable', async () => {
+  vi.useFakeTimers()
+  const timeout = AbortSignal.timeout
+  try {
+    Object.defineProperty(AbortSignal, 'timeout', { value: undefined, configurable: true })
+    let captured: AbortSignal | undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((_url: string, init: { signal: AbortSignal }) => {
+        captured = init.signal
+        return new Promise(() => {})
+      }),
+    )
+    void post('load', 't', {})
+    expect(captured?.aborted).toBe(false)
+    vi.advanceTimersByTime(10001)
+    expect(captured?.aborted).toBe(true)
+  } finally {
+    Object.defineProperty(AbortSignal, 'timeout', { value: timeout, configurable: true })
+    vi.useRealTimers()
+  }
+})
+
+test('propagates timeout errors from fetch', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new DOMException('The operation timed out.', 'TimeoutError')))
+  await expect(post('check', 't', {})).rejects.toThrow('timed out')
 })
 
 test('throws on http errors', async () => {

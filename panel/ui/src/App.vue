@@ -363,8 +363,14 @@ async function call(action: string, forget = false, index = current.value) {
         scheduleCheck(result.restarted ? 5000 : 2000, 1)
       }
     }
-  } catch {
-    say('面板连接已断开，请重新打开应用。', 'error')
+  } catch (err) {
+    const name = (err as { name?: string } | null)?.name
+    say(
+      name === 'TimeoutError' || name === 'AbortError'
+        ? '请求超时，请检查 Clash 与网络后重试。'
+        : '面板连接已断开，请重新打开应用。',
+      'error',
+    )
   } finally {
     busy.value = false
     checking.value = false
