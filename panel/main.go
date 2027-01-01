@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
 	"crypto/rand"
 	"embed"
 	"encoding/json"
@@ -27,6 +29,7 @@ import (
 
 // The panel UI is a Vite + Vue bundle (see panel/ui/). It is embedded so the binary
 // stays a single offline file; rebuild it with `npm --prefix panel/ui run build`.
+// The build gzips every asset, so only the compressed bytes are embedded.
 //
 //go:embed all:ui/dist
 var assets embed.FS
@@ -39,7 +42,7 @@ func static(w http.ResponseWriter, r *http.Request) {
 	if name == "" {
 		name = "index.html"
 	}
-	data, err := assets.ReadFile("ui/dist/" + name)
+	data, err := assets.ReadFile("ui/dist/" + name + ".gz")
 	if err != nil {
 		http.Error(w, "Not Found", http.StatusNotFound)
 		return
@@ -56,7 +59,19 @@ func static(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", kind)
 		}
 	}
-	w.Write(data)
+	w.Header().Set("Vary", "Accept-Encoding")
+	if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		w.Header().Set("Content-Encoding", "gzip")
+		w.Write(data)
+		return
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		http.Error(w, "Corrupted asset", http.StatusInternalServerError)
+		return
+	}
+	defer zr.Close()
+	_, _ = io.Copy(w, zr)
 }
 
 func restart() bool {

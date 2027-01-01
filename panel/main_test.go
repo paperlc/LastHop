@@ -1,7 +1,9 @@
 package main
 
 import (
+	"compress/gzip"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -54,6 +56,22 @@ func TestPanelHandler(t *testing.T) {
 	js := get(bundle[1])
 	if js.Code != http.StatusOK || !strings.HasPrefix(js.Header().Get("Content-Type"), "text/javascript") {
 		t.Fatal("bundle not served as javascript")
+	}
+	req := httptest.NewRequest(http.MethodGet, "http://"+host+bundle[1], nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	packed := httptest.NewRecorder()
+	h.ServeHTTP(packed, req)
+	if packed.Code != http.StatusOK || packed.Header().Get("Content-Encoding") != "gzip" ||
+		packed.Header().Get("Vary") != "Accept-Encoding" {
+		t.Fatalf("bundle not served as gzip: %v", packed.Header())
+	}
+	zr, err := gzip.NewReader(packed.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inflated, err := io.ReadAll(zr)
+	if err != nil || string(inflated) != js.Body.String() {
+		t.Fatal("gzip and identity responses must carry the same bundle")
 	}
 	for _, target := range []string{"/../../etc/passwd", "/assets/../config.go", "/ui/src/App.vue"} {
 		if get(target).Code != http.StatusNotFound {

@@ -4,6 +4,12 @@ All notable changes to **LastHop** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- 面板界面改为按需加载 Element Plus 组件与样式：JS 从 1017 kB 降到 350 kB，CSS 从 384 kB 降到 105 kB，交互与外观不变。
+- 内嵌界面资源改为预压缩 gzip 存储，服务端按 `Accept-Encoding` 直接返回压缩内容（不支持的客户端自动解压）：内嵌资源从约 1.4 MB 降到 134 kB，macOS 与 Windows 可执行文件各减小约 1.25 MB。
+
 ## [0.4.2] - 2027-01-01
 
 ### Fixed
