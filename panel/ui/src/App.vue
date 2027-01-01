@@ -21,17 +21,9 @@ import {
   WarningFilled,
 } from '@element-plus/icons-vue'
 
-type Exit = { protocol: string; host: string; port: number | string; username: string; password: string }
-type Reply = {
-  mac?: boolean
-  error?: string
-  ip?: string
-  restarted?: boolean
-  entries?: Exit[]
-  hasPassword?: boolean
-  settings?: Partial<Exit> & { on?: boolean }
-  window?: boolean
-}
+import { blank, parseExitLine, passwordKept, validHost, validPort, type Exit } from './exit'
+import { post, type Reply } from './api'
+
 type NavKey = 'exits' | 'manage'
 
 const native = new URLSearchParams(location.search).has('native')
@@ -43,7 +35,23 @@ try {
   /* opened outside the panel origin */
 }
 
-const blank = (): Exit => ({ protocol: 'socks5', host: '', port: '', username: '', password: '' })
+const prefs = {
+  get(key: string): string | null {
+    try {
+      return localStorage.getItem(key)
+    } catch {
+      return null
+    }
+  },
+  set(key: string, value: string) {
+    try {
+      localStorage.setItem(key, value)
+    } catch {
+      /* storage unavailable in private mode */
+    }
+  },
+}
+const themePref = prefs.get('panel-dark')
 
 const prefs = {
   get(key: string): string | null {
@@ -111,32 +119,27 @@ const authBadge = computed(() => {
   return '无认证'
 })
 
-// The server keeps a saved password only when nothing but the password field
-// changed, so the same rule is checked before the request is sent.
 function keepsPassword(): boolean {
-  const saved = original.value
-  return (
-    hasPassword.value &&
-    !!saved &&
-    saved.host === form.host &&
-    saved.protocol === form.protocol &&
-    saved.username === form.username &&
-    Number(saved.port) === Number(form.port)
-  )
+  return passwordKept(original.value, hasPassword.value, form)
 }
 
 const rules: FormRules<Exit> = {
   protocol: [{ required: true, message: '请选择协议', trigger: 'change' }],
   host: [
     { required: true, message: '请填写服务器地址', trigger: 'blur' },
-    { pattern: /^[a-z0-9.:-]+$/i, message: '地址只能包含字母、数字、点、冒号和连字符', trigger: 'blur' },
+    {
+      trigger: 'blur',
+      validator: (_rule, value, callback) => {
+        if (value && !validHost(value)) callback(new Error('地址只能包含字母、数字、点、冒号和连字符'))
+        else callback()
+      },
+    },
   ],
   port: [
     {
       trigger: 'blur',
       validator: (_rule, value, callback) => {
-        const port = Number(value)
-        if (value === '' || !Number.isInteger(port) || port < 1 || port > 65535) callback(new Error('端口需为 1 到 65535 的整数'))
+        if (!validPort(value)) callback(new Error('端口需为 1 到 65535 的整数'))
         else callback()
       },
     },
@@ -227,16 +230,15 @@ function togglePaste() {
 }
 
 function importLine() {
-  const line = paste.value.trim().match(/^(\[[^\]]+\]|[^:]+):(\d+)(?::([^:]+):(.+))?$/)
+  const line = parseExitLine(paste.value)
   if (!line) {
     say('格式应为 地址:端口:账号:密码', 'error')
     return
   }
-  const cleanHost = line[1].replace(/^\[|\]$/g, '')
-  Object.assign(form, { host: cleanHost, port: line[2], username: line[3] || '', password: line[4] || '' })
+  Object.assign(form, line)
   original.value = null
   hasPassword.value = false
-  authOpen.value = !!line[3]
+  authOpen.value = !!line.username
   paste.value = ''
   showPaste.value = false
   on.value = true
@@ -275,9 +277,8 @@ async function call(action: string, forget = false, index = current.value) {
           return
         }
       } else {
-        const port = Number(form.port)
-        const hostOk = !!form.host && /^[a-z0-9.:-]+$/i.test(form.host)
-        const portOk = form.port !== '' && Number.isInteger(port) && port >= 1 && port <= 65535
+        const portOk = validPort(form.port)
+        const hostOk = validHost(form.host)
         const authOk = !!form.username === !!form.password || keepsPassword()
         if (!hostOk || !portOk || !authOk) {
           nav.value = 'exits'
@@ -306,13 +307,7 @@ async function call(action: string, forget = false, index = current.value) {
   }
   if (action === 'save' || action === 'remove') say('正在保存…', 'info')
   try {
-    const res = await fetch('/' + action, {
-      method: 'POST',
-      headers: { 'X-Panel': token, 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    })
-    if (!res.ok) throw new Error('http ' + res.status)
-    const result: Reply = await res.json()
+    const result: Reply = await post(action, token, data)
     if (typeof result.window === 'boolean') appWindow.value = result.window
     if (result.error) {
       say(result.error, 'error')

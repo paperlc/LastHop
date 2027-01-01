@@ -42,6 +42,9 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Test panel UI
+        working-directory: panel/ui
+        run: npm test
       - name: Test Go panel
         run: |
           CGO_ENABLED=1 go vet ./...
