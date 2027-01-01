@@ -76,7 +76,10 @@ static BOOL gPendingFocus = NO;
     gWindow = [[NSWindow alloc] initWithContentRect:frame styleMask:style backing:NSBackingStoreBuffered defer:NO];
     [gWindow setTitle:gTitle];
     [gWindow setMinSize:NSMakeSize(940, 600)];
-    [gWindow center];
+    [gWindow setFrameAutosaveName:@"LastHopPanel"];
+    if (![gWindow setFrameUsingName:@"LastHopPanel"]) {
+        [gWindow center];
+    }
     [gWindow setDelegate:self];
     [gWindow setReleasedWhenClosed:NO];
 
