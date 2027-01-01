@@ -225,6 +225,25 @@ function togglePaste() {
   paste.value = ''
 }
 
+async function copyDiagnostics() {
+  const text = [
+    'LastHop 面板诊断信息',
+    `时间：${new Date().toISOString()}`,
+    `运行模式：${appWindow.value ? '原生窗口' : '浏览器'}`,
+    `系统：${mac.value ? 'macOS' : navigator.platform || '其他'}`,
+    `接管脚本：${scriptPath.value || '未找到'}`,
+    `链式代理：${on.value ? '开启' : '关闭'}（已保存出口 ${rows.value.length} 个）`,
+    `最近检测出口 IP：${ip.value}`,
+    `最近状态：${message.value.text || '无'}`,
+  ].join('\n')
+  try {
+    await navigator.clipboard.writeText(text)
+    say('诊断信息已复制（不含令牌与密码），可直接粘贴反馈', 'success')
+  } catch {
+    say('复制失败，请检查剪贴板权限', 'error')
+  }
+}
+
 function importLine() {
   const line = parseExitLine(paste.value)
   if (!line) {
@@ -842,6 +861,10 @@ onUnmounted(() => {
                 <span>配置脚本</span>
                 <code class="mono path-value" :title="scriptPath">{{ scriptPath || '未找到' }}</code>
               </div>
+            </div>
+
+            <div>
+              <el-button id="diag" size="small" plain :icon="CopyDocument" @click="copyDiagnostics">复制诊断信息</el-button>
             </div>
 
             <div class="danger-tile">

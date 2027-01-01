@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 保存且启用链式代理后自动检测出口 IP（请求重启客户端时延迟 5 秒，否则 2 秒），无需再手动点击「检测」。
 - 支持 `--script <路径>` 参数或 `LASTHOP_SCRIPT` 环境变量指定非默认位置的 `Script.js`（便携/自定义目录安装）；「规则与维护」页显示当前接管脚本路径。
 - 有未保存更改时，关闭/刷新浏览器标签页、macOS 原生窗口点叉或按 Cmd+Q 会先弹确认，避免误丢编辑内容（Windows WebView2 窗口关闭钩子暂不支持）。
+- 「规则与维护」页新增「复制诊断信息」，一键复制运行模式、脚本路径、出口 IP 与最近状态（不含令牌、密码与账号）。
+- macOS 原生窗口记住上次的窗口尺寸与位置；Windows 原生窗口启动时清理 WebView2 网络/GPU 缓存目录，避免用户数据目录持续膨胀。
 - 前端新增 Vitest 单元测试（出口整行解析、密码保留规则、地址与端口校验、API 请求封装），CI 增加 `npm test`。
 
 ### Changed
