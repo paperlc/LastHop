@@ -118,8 +118,9 @@ func TestPanelHandler(t *testing.T) {
 		t.Fatalf("unexpected load payload %s", load.Body.String())
 	}
 	saved := post("save", key, origin,
-		`{"on":true,"restart":false,"index":-1,"forget":false,"protocol":"socks5","host":"198.51.100.7","port":1080,"username":"","password":""}`)
-	if saved.Code != http.StatusOK || strings.Contains(saved.Body.String(), `"error"`) {
+		`{"on":true,"restart":false,"index":-1,"forget":false,"scope":"groups","groups":["Video"],"protocol":"socks5","host":"198.51.100.7","port":1080,"username":"","password":""}`)
+	if saved.Code != http.StatusOK || strings.Contains(saved.Body.String(), `"error"`) ||
+		!strings.Contains(saved.Body.String(), `"scope":"groups"`) || !strings.Contains(saved.Body.String(), `"groups":["Video"]`) {
 		t.Fatalf("save failed: %s", saved.Body.String())
 	}
 	current, _ := os.ReadFile(script)

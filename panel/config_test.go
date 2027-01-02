@@ -8,7 +8,7 @@ import (
 )
 
 func TestExitList(t *testing.T) {
-	first := Settings{Host: "one.example", Port: 1080, Protocol: "socks5", Username: "me", Password: "one", On: true}
+	first := Settings{Host: "one.example", Port: 1080, Protocol: "socks5", Username: "me", Password: "one", On: true, Scope: "groups", Groups: []string{"AI"}}
 	second := Settings{Host: "two.example", Port: 443, Protocol: "https", Username: "me", Password: "two", On: true}
 	list, err := choose(first, second, -1, false)
 	if err != nil || len(list.Others) != 1 {
@@ -20,7 +20,8 @@ func TestExitList(t *testing.T) {
 		t.Fatal("switch")
 	}
 	list, err = choose(list, Settings{}, 0, true)
-	if err != nil || list.On || list.Host != second.Host || len(list.Others) != 0 {
+	if err != nil || list.On || list.Host != second.Host || len(list.Others) != 0 ||
+		list.Scope != "groups" || strings.Join(list.Groups, ",") != "AI" {
 		t.Fatal("remove")
 	}
 }
@@ -30,7 +31,7 @@ func TestSwitch(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "Script.js")
 	os.WriteFile(path, []byte(base), 0600)
 	read := func() string { b, _ := os.ReadFile(path); return string(b) }
-	s := Settings{true, "socks5", "127.0.0.1", 1080, "x", "a:b;z", nil}
+	s := Settings{On: true, Protocol: "socks5", Host: "127.0.0.1", Port: 1080, Username: "x", Password: "a:b;z"}
 	if err := save(path, base, s, false); err != nil {
 		t.Fatal(err)
 	}
@@ -53,6 +54,28 @@ func TestSwitch(t *testing.T) {
 	}
 	if save(path, read(), s, true) != nil || read() != base {
 		t.Fatal("restore failed")
+	}
+}
+
+func TestScopedSettings(t *testing.T) {
+	s := Settings{
+		Scope: " groups ", Groups: []string{" AI ", "", "AI", "Shop"},
+		Protocol: "socks5", Host: "127.0.0.1", Port: 1080,
+	}
+	if err := s.validate(Settings{}); err != nil || s.Scope != "groups" || strings.Join(s.Groups, ",") != "AI,Shop" {
+		t.Fatalf("scoped settings validation failed: %#v, %v", s, err)
+	}
+	s.Groups = nil
+	if err := s.validate(Settings{}); err == nil {
+		t.Fatal("empty scoped selection should be rejected")
+	}
+	s.Scope = "unknown"
+	if err := s.validate(Settings{}); err == nil {
+		t.Fatal("unknown scope should be rejected")
+	}
+	s = Settings{Protocol: "socks5", Host: "127.0.0.1", Port: 1080}
+	if err := s.validate(Settings{}); err != nil || s.Scope != "all" {
+		t.Fatal("legacy settings should default to global scope")
 	}
 }
 

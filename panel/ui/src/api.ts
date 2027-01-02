@@ -8,7 +8,7 @@ export type Reply = {
   restarted?: boolean
   entries?: Exit[]
   hasPassword?: boolean
-  settings?: Partial<Exit> & { on?: boolean }
+  settings?: Partial<Exit> & { on?: boolean; scope?: string; groups?: string[] }
   window?: boolean
 }
 

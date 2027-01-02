@@ -77,11 +77,21 @@ const sidebarCollapsed = ref(prefs.get('panel-collapsed') === '1')
 watch(sidebarCollapsed, (value) => prefs.set('panel-collapsed', value ? '1' : '0'))
 const showPaste = ref(false)
 const authOpen = ref(false)
+const scope = ref<'all' | 'groups'>('all')
+const groupText = ref('')
+const savedScope = ref<'all' | 'groups'>('all')
+const savedGroups = ref<string[]>([])
+const selectedGroups = computed(() => [
+  ...new Set(groupText.value.split(/\r?\n/).map(name => name.trim()).filter(Boolean)),
+])
 
 const form = reactive<Exit>(blank())
 const original = ref<Exit | null>(null)
-const isDirty = computed(() =>
-  exitDirty({ form, original: original.value, current: current.value, on: on.value, savedOn: savedOn.value }),
+const isDirty = computed(
+  () =>
+    exitDirty({ form, original: original.value, current: current.value, on: on.value, savedOn: savedOn.value }) ||
+    scope.value !== savedScope.value ||
+    selectedGroups.value.join('\n') !== savedGroups.value.join('\n'),
 )
 // Native window close hooks read this flag to confirm discarding edits.
 watch(
@@ -230,6 +240,7 @@ async function copyDiagnostics() {
     `系统：${mac.value ? 'macOS' : navigator.platform || '其他'}`,
     `接管脚本：${scriptPath.value || '未找到'}`,
     `链式代理：${on.value ? '开启' : '关闭'}（已保存出口 ${rows.value.length} 个）`,
+    `作用范围：${scope.value === 'groups' ? `指定策略组（${selectedGroups.value.length} 个）` : '全部代理节点'}`,
     `最近检测出口 IP：${ip.value}`,
     `最近状态：${message.value.text || '无'}`,
   ].join('\n')
@@ -303,6 +314,11 @@ async function call(action: string, forget = false, index = current.value) {
       say('整行信息尚未正确导入', 'error')
       return
     }
+    if (scope.value === 'groups' && !selectedGroups.value.length) {
+      nav.value = 'exits'
+      say('局部模式请至少填写一个策略组名称', 'error')
+      return
+    }
     if (!forget) {
       if (formRef.value) {
         const valid = await formRef.value.validate().catch(() => false)
@@ -328,6 +344,8 @@ async function call(action: string, forget = false, index = current.value) {
     data.index = index
     data.forget = forget
     Object.assign(data, {
+      scope: scope.value,
+      groups: selectedGroups.value,
       protocol: form.protocol,
       host: form.host,
       port: Number(form.port),
@@ -365,6 +383,10 @@ async function call(action: string, forget = false, index = current.value) {
     current.value = rows.value.length ? 0 : -1
     on.value = !!settings.on
     savedOn.value = !!settings.on
+    scope.value = settings.scope === 'groups' ? 'groups' : 'all'
+    savedScope.value = scope.value
+    groupText.value = (settings.groups || []).join('\n')
+    savedGroups.value = [...(settings.groups || [])]
     fill(settings)
     hasPassword.value = !!result.hasPassword
     authOpen.value = !!settings.username
@@ -662,6 +684,30 @@ onUnmounted(() => {
                     </el-form-item>
                   </div>
                 </el-collapse-transition>
+
+                <!-- Scope -->
+                <div class="form-group">
+                  <div class="group-label">作用范围</div>
+                  <el-form-item label="启用方式">
+                    <el-select id="scope" v-model="scope" class="full-width" :disabled="locked" @change="markDirty()">
+                      <el-option value="all" label="全部代理节点" />
+                      <el-option value="groups" label="仅指定策略组" />
+                    </el-select>
+                  </el-form-item>
+                  <el-form-item v-if="scope === 'groups'" label="策略组名称（每行一个）">
+                    <el-input
+                      id="groups"
+                      v-model="groupText"
+                      type="textarea"
+                      :rows="3"
+                      placeholder="例如：AI"
+                      :disabled="locked"
+                      @input="markDirty()"
+                    />
+                    <div class="field-hint">名称需与 Clash 完全一致；引用这些组的上层策略也会走静态出口。</div>
+                    <div class="field-hint">保存后在对应的 ⟦前置⟧ 组中选择原线路，请勿同时填写相互嵌套的组。</div>
+                  </el-form-item>
+                </div>
 
                 <!-- Primary Connection Group -->
                 <div class="form-group">

@@ -21,13 +21,19 @@ const activeGuides = ref<string[]>(['flow'])
       <el-collapse v-model="activeGuides" class="guide-collapse">
         <el-collapse-item title="链式出口如何工作？" name="flow">
           <p class="guide-p">
-            开启后，每个显式节点都会在原线路之后接入同一个静态出口（<code>前置节点 → 静态出口 → 目标</code>）。
+            默认让每个显式节点在原线路之后接入同一个静态出口；局部模式只处理指定策略组（<code>前置线路 → 静态出口 → 目标</code>）。
             直连（DIRECT）和拒绝（REJECT）规则不受影响。
+          </p>
+        </el-collapse-item>
+        <el-collapse-item title="如何只让部分策略组走出口？" name="scope">
+          <p class="guide-p">
+            选择「仅指定策略组」，每行填写一个与 Clash 完全一致的组名。原组名保留为分流入口，对应的
+            <code>⟦前置⟧</code> 组用于选择原线路；上层组引用这些组时也会走出口，不能同时选择相互嵌套的组。
           </p>
         </el-collapse-item>
         <el-collapse-item title="切换节点或订阅需要重配吗？" name="switch">
           <p class="guide-p">
-            不需要。在 Clash Verge 的「代理」页手动选节点、选择自动测速组或更新订阅时，静态出口会自动沿用。
+            只要原节点或所选策略组名称仍存在，切换节点、自动测速组或更新订阅时静态出口都会自动沿用；订阅删除或改名局部组后需同步更新组名。
           </p>
         </el-collapse-item>
         <el-collapse-item title="如何验证实际出口 IP？" name="verify">

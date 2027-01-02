@@ -765,6 +765,13 @@ html.dark .meta-chip.pending {
   color: var(--cp-muted);
 }
 
+.field-hint {
+  margin-top: 4px;
+  color: var(--cp-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .sub-panel {
   padding: 12px 14px 2px;
   margin-bottom: 16px;

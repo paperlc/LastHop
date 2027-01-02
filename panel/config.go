@@ -16,6 +16,8 @@ const end = "// ChainPanel v1 end"
 
 type Settings struct {
 	On       bool       `json:"on"`
+	Scope    string     `json:"scope,omitempty"`
+	Groups   []string   `json:"groups,omitempty"`
 	Protocol string     `json:"protocol"`
 	Host     string     `json:"host"`
 	Port     int        `json:"port"`
@@ -49,6 +51,8 @@ func choose(old, input Settings, index int, forget bool) (Settings, error) {
 		}
 		next := list[0]
 		next.On = old.On && index != 0
+		next.Scope = old.Scope
+		next.Groups = old.Groups
 		next.Others = list[1:]
 		return next, nil
 	}
@@ -66,7 +70,7 @@ var bad = errors.New("无法识别全局脚本，已保留原文件")
 var entry = regexp.MustCompile(`\bfunction\s+main\s*\(`)
 
 func parse(src string) (string, Settings, error) {
-	s := Settings{Protocol: "socks5"}
+	s := Settings{Scope: "all", Protocol: "socks5"}
 	src = strings.ReplaceAll(src, "\r\n", "\n")
 	base, rest, found := strings.Cut(src, marker)
 	if found {
@@ -87,6 +91,26 @@ func compose(base string, s Settings) string {
 	return base + "\n\n" + marker + string(data) + ";\n" + core.ChainScript + "\n" + end + "\n"
 }
 func (s *Settings) validate(old Settings) error {
+	s.Scope = strings.TrimSpace(s.Scope)
+	if s.Scope == "" {
+		s.Scope = "all"
+	}
+	if s.Scope != "all" && s.Scope != "groups" {
+		return errors.New("出口作用范围无效")
+	}
+	seen := make(map[string]bool, len(s.Groups))
+	groups := make([]string, 0, len(s.Groups))
+	for _, name := range s.Groups {
+		name = strings.TrimSpace(name)
+		if name != "" && !seen[name] {
+			seen[name] = true
+			groups = append(groups, name)
+		}
+	}
+	s.Groups = groups
+	if s.Scope == "groups" && len(groups) == 0 {
+		return errors.New("局部模式请至少填写一个策略组名称")
+	}
 	s.Host = strings.Trim(strings.TrimSpace(s.Host), "[]")
 	if s.Protocol != "socks5" && s.Protocol != "http" && s.Protocol != "https" {
 		return errors.New("协议无效")

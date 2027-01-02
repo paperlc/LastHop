@@ -32,3 +32,12 @@ test('unpaired names and provider records are left alone',()=>{
     assert.deepEqual(exitView(structuredClone(v)),v)
   }
 })
+test('scoped group exit nodes stay visible',()=>{
+  const v={
+    standalone:['exit'],
+    records:{exit:node('⟦出口⟧ AI','exit','Socks5',200)},
+    groups:[],
+    global:{members:[]},
+  }
+  assert.deepEqual(exitView(structuredClone(v)),v)
+})
