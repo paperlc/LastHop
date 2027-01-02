@@ -103,13 +103,20 @@ func restart() bool {
 	return false
 }
 
-// proxyAddress finds the local HTTP proxy endpoint from clash-verge.yaml,
+// proxyAddress finds the local proxy endpoint from clash-verge.yaml,
 // preferring mixed-port and falling back to port or socks-port.
 func proxyAddress(data []byte) string {
-	for _, key := range []string{"mixed-port", "port", "socks-port"} {
-		match := regexp.MustCompile(`(?m)^` + key + `:\s*([0-9]+)`).FindSubmatch(data)
-		if len(match) == 2 {
-			return "http://127.0.0.1:" + string(match[1])
+	for _, item := range []struct {
+		key    string
+		scheme string
+	}{{"mixed-port", "http"}, {"port", "http"}, {"socks-port", "socks5"}} {
+		match := regexp.MustCompile(`(?m)^` + item.key + `:\s*([0-9]+)`).FindSubmatch(data)
+		if len(match) != 2 {
+			continue
+		}
+		port, err := strconv.Atoi(string(match[1]))
+		if err == nil && port >= 1 && port <= 65535 {
+			return item.scheme + "://127.0.0.1:" + string(match[1])
 		}
 	}
 	return ""
@@ -236,9 +243,10 @@ func (p *panel) handler() http.Handler {
 			}
 			var req struct {
 				Settings
-				Restart bool
-				Index   int
-				Forget  bool
+				Restart      bool
+				Index        int
+				Forget       bool
+				DeleteBackup bool `json:"deleteBackup"`
 			}
 			if json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&req) != nil {
 				result["error"] = "输入格式无效"
@@ -251,7 +259,7 @@ func (p *panel) handler() http.Handler {
 					return
 				}
 			}
-			if e := save(p.script, last, req.Settings, r.URL.Path == "/remove"); e != nil {
+			if e := save(p.script, last, req.Settings, r.URL.Path == "/remove", req.DeleteBackup); e != nil {
 				result["error"] = e.Error()
 				return
 			}

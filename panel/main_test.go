@@ -118,21 +118,25 @@ func TestPanelHandler(t *testing.T) {
 		t.Fatalf("unexpected load payload %s", load.Body.String())
 	}
 	saved := post("save", key, origin,
-		`{"on":true,"restart":false,"index":-1,"forget":false,"protocol":"socks5","host":"198.51.100.7","port":1080,"username":"","password":""}`)
-	if saved.Code != http.StatusOK || strings.Contains(saved.Body.String(), `"error"`) {
+		`{"on":true,"restart":false,"index":-1,"forget":false,"name":"美国 AI","protocol":"socks5","host":"198.51.100.7","port":1080,"username":"","password":""}`)
+	if saved.Code != http.StatusOK || strings.Contains(saved.Body.String(), `"error"`) ||
+		!strings.Contains(saved.Body.String(), `"name":"美国 AI"`) {
 		t.Fatalf("save failed: %s", saved.Body.String())
 	}
 	current, _ := os.ReadFile(script)
 	if !strings.HasPrefix(string(current), base) || !strings.Contains(string(current), "// ChainPanel v1 begin") {
 		t.Fatal("script block not written")
 	}
-	removed := post("remove", key, origin, `{"on":true,"restart":false}`)
+	removed := post("remove", key, origin, `{"on":true,"restart":false,"deleteBackup":true}`)
 	if removed.Code != http.StatusOK || strings.Contains(removed.Body.String(), `"error"`) {
 		t.Fatalf("remove failed: %s", removed.Body.String())
 	}
 	restored, _ := os.ReadFile(script)
 	if string(restored) != base {
 		t.Fatalf("script not restored: %q", restored)
+	}
+	if _, err := os.Stat(script + ".chain-backup"); !os.IsNotExist(err) {
+		t.Fatal("backup should be deleted when requested")
 	}
 }
 
@@ -190,8 +194,11 @@ func TestProxyAddress(t *testing.T) {
 	}{
 		{"mixed-port: 7897\nport: 7890\n", "http://127.0.0.1:7897"},
 		{"port: 7890\nsocks-port: 7891\n", "http://127.0.0.1:7890"},
-		{"socks-port: 7891\n", "http://127.0.0.1:7891"},
-		{"socks-port: 7891\n", "http://127.0.0.1:7891"},
+		{"socks-port: 7891\n", "socks5://127.0.0.1:7891"},
+		{"mixed-port: 0\nport: 7890\n", "http://127.0.0.1:7890"},
+		{"mixed-port: 0\nport: 0\nsocks-port: 7891\n", "socks5://127.0.0.1:7891"},
+		{"mixed-port: 65536\nport: 7890\n", "http://127.0.0.1:7890"},
+		{"mixed-port: 0\nport: 0\nsocks-port: 0\n", ""},
 		{"mode: rule\n", ""},
 	}
 	for _, tc := range cases {

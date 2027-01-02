@@ -54,14 +54,17 @@ const emit = defineEmits<{
       >
         <div class="exit-card-top">
           <span class="radio-dot" :class="{ on: current === index }"></span>
-          <span class="exit-host mono">{{ row.host }}:{{ row.port }}</span>
+          <div class="exit-label">
+            <span class="exit-host" :class="{ mono: !row.name }">{{ row.name || `${row.host}:${row.port}` }}</span>
+            <span v-if="row.name" class="exit-address mono">{{ row.host }}:{{ row.port }}</span>
+          </div>
           <button
             v-if="rows.length >= 2"
             type="button"
             class="row-del"
             :disabled="locked"
             title="删除此出口"
-            :aria-label="`删除出口 ${row.host}`"
+            :aria-label="`删除出口 ${row.name || row.host}`"
             @click.stop="emit('remove', index)"
           >
             <el-icon :size="14"><Delete /></el-icon>

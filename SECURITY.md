@@ -11,7 +11,7 @@
 
 ## 已知隐私与使用注意事项
 
-- 静态出口代理的账号与密码以**明文**保存在本机 Clash Verge 的 `profiles/Script.js`、生成配置以及保存前生成的 `Script.js.chain-backup` 中，请勿公开分享这些文件或将其提交到 Git 仓库。
+- 静态出口代理的账号与密码以**明文**保存在本机 Clash Verge 的 `profiles/Script.js`、生成配置以及保存前生成的 `Script.js.chain-backup` 中，请勿公开分享这些文件或将其提交到 Git 仓库。轻量版移除配置时可选择同时删除该备份；未选择时仍会保留。
 - 普通 HTTP 与 SOCKS5 协议本身不提供到静态出口节点的 TLS 加密传输。
 - 本插件仅作用于 Clash Verge 显式代理节点，不提供内核级强制防泄漏（Kill Switch）保证；绕开 Clash 的流量、已有长连接或手动选择的内部节点可能绕过静态出口。
 

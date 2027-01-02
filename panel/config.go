@@ -16,6 +16,7 @@ const end = "// ChainPanel v1 end"
 
 type Settings struct {
 	On       bool       `json:"on"`
+	Name     string     `json:"name,omitempty"`
 	Protocol string     `json:"protocol"`
 	Host     string     `json:"host"`
 	Port     int        `json:"port"`
@@ -87,6 +88,10 @@ func compose(base string, s Settings) string {
 	return base + "\n\n" + marker + string(data) + ";\n" + core.ChainScript + "\n" + end + "\n"
 }
 func (s *Settings) validate(old Settings) error {
+	s.Name = strings.TrimSpace(s.Name)
+	if len([]rune(s.Name)) > 80 {
+		return errors.New("备注名不能超过 80 个字符")
+	}
 	s.Host = strings.Trim(strings.TrimSpace(s.Host), "[]")
 	if s.Protocol != "socks5" && s.Protocol != "http" && s.Protocol != "https" {
 		return errors.New("协议无效")
@@ -127,7 +132,7 @@ func writeSafe(path, data string) error {
 	}
 	return os.Rename(f.Name(), path)
 }
-func save(path, prev string, s Settings, remove bool) error {
+func save(path, prev string, s Settings, remove, deleteBackup bool) error {
 	b, old, err := parse(prev)
 	if err != nil {
 		return err
@@ -143,11 +148,19 @@ func save(path, prev string, s Settings, remove bool) error {
 	if err != nil || string(current) != prev {
 		return errors.New("配置已变化，请刷新页面")
 	}
-	if err = writeSafe(path+".chain-backup", prev); err != nil {
-		return errors.New("备份失败，已取消保存")
+	backup := path + ".chain-backup"
+	if !remove || !deleteBackup {
+		if err = writeSafe(backup, prev); err != nil {
+			return errors.New("备份失败，已取消保存")
+		}
 	}
 	if err = writeSafe(path, next); err != nil {
 		return errors.New("写入失败，请检查目录权限")
+	}
+	if remove && deleteBackup {
+		if err = os.Remove(backup); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return errors.New("原脚本已恢复，但备份删除失败，请刷新后重试")
+		}
 	}
 	return nil
 }

@@ -666,13 +666,28 @@ html.dark .logo {
   box-shadow: inset 0 0 0 2.5px var(--cp-surface);
 }
 
-.exit-host {
+.exit-label {
   flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.exit-host {
   min-width: 0;
   font-size: 13px;
   font-weight: 600;
   color: var(--cp-text);
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exit-address {
+  overflow: hidden;
+  color: var(--cp-muted);
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

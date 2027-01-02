@@ -42,7 +42,7 @@ const activeGuides = ref<string[]>(['flow'])
             面板仅监听 <code>127.0.0.1</code> 并校验随机令牌，不加载任何远程资源；{{
               appWindow ? '关闭窗口即退出应用' : '空闲 30 分钟后自动退出'
             }}。
-            凭据保存在本机全局脚本及备份中，请勿公开这些文件。
+            凭据保存在本机全局脚本及备份中，请勿公开这些文件；移除配置时可选择同时删除备份。
           </p>
         </el-collapse-item>
       </el-collapse>
@@ -79,7 +79,7 @@ const activeGuides = ref<string[]>(['flow'])
           <strong>移除链式配置</strong>
         </div>
         <p>
-          删除 <code>Script.js</code> 中的 LastHop 链式配置区块并恢复原脚本，同时清空所有已保存出口。仅剩最后一个出口时需通过此操作删除。
+          删除 <code>Script.js</code> 中的 LastHop 链式配置区块并恢复原脚本，同时清空所有已保存出口。仅剩最后一个出口时需通过此操作删除；确认时可选择一并删除可能包含明文凭据的自动备份。
         </p>
         <el-button id="remove" size="small" type="danger" plain :icon="Delete" :disabled="locked" @click="emit('remove')">
           移除配置并恢复原脚本

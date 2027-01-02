@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, useTemplateRef, watch } from 'vue'
-import { ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import { computed, h, nextTick, onMounted, onUnmounted, reactive, ref, useTemplateRef, watch } from 'vue'
+import { ElCheckbox, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import {
   Aim,
   ArrowDown,
@@ -77,6 +77,7 @@ const sidebarCollapsed = ref(prefs.get('panel-collapsed') === '1')
 watch(sidebarCollapsed, (value) => prefs.set('panel-collapsed', value ? '1' : '0'))
 const showPaste = ref(false)
 const authOpen = ref(false)
+const deleteBackup = ref(false)
 
 const form = reactive<Exit>(blank())
 const original = ref<Exit | null>(null)
@@ -119,6 +120,7 @@ function keepsPassword(): boolean {
 }
 
 const rules: FormRules<Exit> = {
+  name: [{ max: 80, message: '备注名不能超过 80 个字符', trigger: 'blur' }],
   protocol: [{ required: true, message: '请选择协议', trigger: 'change' }],
   host: [
     { required: true, message: '请填写服务器地址', trigger: 'blur' },
@@ -158,12 +160,20 @@ function markDirty(hint = '有未保存的更改') {
   say(hint, 'warning')
 }
 function fill(row: Partial<Exit>) {
+  form.name = row.name ?? ''
   form.protocol = row.protocol ?? 'socks5'
   form.host = row.host ?? ''
   form.port = row.port ?? ''
   form.username = row.username ?? ''
   form.password = ''
-  original.value = { protocol: form.protocol, host: form.host, port: form.port, username: form.username, password: '' }
+  original.value = {
+    name: form.name,
+    protocol: form.protocol,
+    host: form.host,
+    port: form.port,
+    username: form.username,
+    password: '',
+  }
   nextTick(() => formRef.value?.clearValidate())
 }
 
@@ -244,7 +254,7 @@ async function copyDiagnostics() {
 function importLine() {
   const line = parseExitLine(paste.value)
   if (!line) {
-    say('格式应为 地址:端口:账号:密码', 'error')
+    say('请使用标准 SOCKS5 / HTTP / HTTPS URI，或 地址:端口:账号:密码', 'error')
     return
   }
   Object.assign(form, line)
@@ -265,6 +275,37 @@ async function confirm(text: string, title: string, ok: string): Promise<boolean
       type: 'warning',
       confirmButtonClass: 'el-button--danger',
     })
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function confirmRemove(): Promise<boolean> {
+  deleteBackup.value = false
+  try {
+    await ElMessageBox.confirm(
+      h('div', [
+        h('p', '移除链式配置并恢复原脚本？此操作会清空所有已保存出口。'),
+        h(
+          ElCheckbox,
+          {
+            modelValue: deleteBackup.value,
+            'onUpdate:modelValue': (value: string | number | boolean) => {
+              deleteBackup.value = !!value
+            },
+          },
+          () => '同时删除自动备份（可能包含明文凭据）',
+        ),
+      ]),
+      '移除配置',
+      {
+        confirmButtonText: '移除',
+        cancelButtonText: '取消',
+        type: 'warning',
+        confirmButtonClass: 'el-button--danger',
+      },
+    )
     return true
   } catch {
     return false
@@ -296,8 +337,12 @@ function scheduleCheck(delay: number, retriesLeft: number) {
 async function call(action: string, forget = false, index = current.value) {
   if (busy.value) return
   if (action !== 'check') clearCheckTimer()
-  if (action === 'remove' && !(await confirm('移除链式配置并恢复原脚本？本地仍会保留上一次备份。', '移除配置', '移除'))) return
-  const data: Record<string, unknown> = { on: on.value, restart: restart.value }
+  if (action === 'remove' && !(await confirmRemove())) return
+  const data: Record<string, unknown> = {
+    on: on.value,
+    restart: restart.value,
+    deleteBackup: action === 'remove' && deleteBackup.value,
+  }
   if (action === 'save') {
     if (showPaste.value && paste.value) {
       say('整行信息尚未正确导入', 'error')
@@ -328,6 +373,7 @@ async function call(action: string, forget = false, index = current.value) {
     data.index = index
     data.forget = forget
     Object.assign(data, {
+      name: form.name,
       protocol: form.protocol,
       host: form.host,
       port: Number(form.port),
@@ -649,14 +695,14 @@ onUnmounted(() => {
                 <!-- Collapsible One-Line Import -->
                 <el-collapse-transition>
                   <div v-if="showPaste" class="sub-panel paste-panel">
-                    <el-form-item label="整行导入（粘贴后自动拆分地址、端口、账号与密码）">
+                    <el-form-item label="整行导入（支持标准 URI、账号:密码@地址:端口 与原格式）">
                       <el-input
                         id="paste"
                         v-model="paste"
                         type="password"
                         show-password
                         autocomplete="new-password"
-                        placeholder="地址:端口:账号:密码"
+                        placeholder="socks5://账号:密码@地址:端口#备注"
                         @input="importLine"
                       />
                     </el-form-item>
@@ -666,6 +712,17 @@ onUnmounted(() => {
                 <!-- Primary Connection Group -->
                 <div class="form-group">
                   <div class="group-label">连接地址</div>
+                  <el-form-item label="备注名（可选）" prop="name">
+                    <el-input
+                      id="name"
+                      v-model="form.name"
+                      maxlength="80"
+                      placeholder="例如：美国 AI 专用"
+                      autocomplete="off"
+                      :disabled="locked"
+                      @input="markDirty()"
+                    />
+                  </el-form-item>
                   <div class="grid-conn">
                     <el-form-item label="协议" prop="protocol">
                       <el-select id="protocol" v-model="form.protocol" class="full-width" :disabled="locked" @change="markDirty()">
